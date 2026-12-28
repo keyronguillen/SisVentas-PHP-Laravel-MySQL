@@ -1,0 +1,60 @@
+# Entorno de desarrollo local. Los puertos solo se abren en este equipo (127.0.0.1).
+name: sisventas
+
+services:
+  app:
+    build: { context: ., target: dev }
+    image: sisventas-dev
+    ports: ["127.0.0.1:${APP_PORT:-8000}:8000"]
+    environment:
+      # Las vistas compiladas quedan dentro del contenedor: mucho más rápido en Windows.
+      VIEW_COMPILED_PATH: /tmp/views
+    volumes:
+      - .:/app
+      - vendor:/app/vendor
+    tmpfs: ["/tmp"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/up"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+
+  vite:
+    image: sisventas-dev
+    pull_policy: never
+    entrypoint: ["sh", "docker/vite-dev.sh"]
+    environment:
+      VITE_DOCKER: "1"
+    ports: ["127.0.0.1:5173:5173"]
+    volumes:
+      - .:/app
+      - vendor:/app/vendor
+      - node_modules:/app/node_modules
+    healthcheck: { disable: true }
+    depends_on:
+      app: { condition: service_healthy }
+
+  db:
+    image: mysql:9.7
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?Falta el archivo .env}
+      MYSQL_USER: ${DB_USERNAME:?Falta DB_USERNAME en .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports: ["127.0.0.1:${DB_PORT_LOCAL:-3306}:3306"]
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -e 'SELECT 1' \"$$MYSQL_DATABASE\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  vendor:
+  node_modules:
+  mysql:
