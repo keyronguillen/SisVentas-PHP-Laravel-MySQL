@@ -23,6 +23,18 @@ Abre <http://localhost:8000>. El último comando crea el administrador `admin@si
 y muestra su contraseña, salvo que ya la hayas definido en `ADMIN_PASSWORD` dentro de `.env`.
 El registro público está desactivado.
 
+## Datos de ejemplo
+
+Para ver el sistema con contenido: una tienda ficticia con 90 días de compras y ventas.
+
+| Acción | Comando |
+|---|---|
+| Cargar | `docker compose exec app php artisan demo:cargar` |
+| Borrar | `docker compose exec app php artisan demo:borrar` |
+
+Solo se cargan si aún no hay compras ni ventas, para no mezclarse con tus cifras. Al borrarlos se
+quitan también las operaciones que hayas hecho solo con artículos de ejemplo; todo lo demás se conserva.
+
 ## Roles
 
 | Rol | Permisos |
