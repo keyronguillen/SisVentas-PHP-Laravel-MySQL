@@ -17,7 +17,7 @@
                     </flux:sidebar.item>
 
                     @foreach (App\Support\Navigation::for(auth()->user()) as $module)
-                        <flux:sidebar.item :icon="$module['icon']" :href="route($module['route'])" :current="request()->routeIs($module['route'])" wire:navigate>
+                        <flux:sidebar.item :icon="$module['icon']" :href="route($module['route'])" :current="request()->routeIs(Str::before($module['route'], '.').'.*')" wire:navigate>
                             {{ $module['label'] }}
                         </flux:sidebar.item>
                     @endforeach

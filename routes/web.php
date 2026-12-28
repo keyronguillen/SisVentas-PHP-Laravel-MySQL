@@ -14,6 +14,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('articulos', 'pages::products.index')->name('products.index');
     });
 
+    Route::middleware('can:'.Permission::ManagePurchases->value)->group(function () {
+        Route::livewire('compras', 'pages::purchases.index')->name('purchases.index');
+        Route::livewire('compras/nueva', 'pages::purchases.create')->name('purchases.create');
+        Route::livewire('compras/{purchase}', 'pages::purchases.show')->whereNumber('purchase')->name('purchases.show');
+    });
+
     foreach (ContactType::cases() as $type) {
         Route::livewire($type->plural(), 'pages::contacts.index')
             ->defaults('contactType', $type->value)

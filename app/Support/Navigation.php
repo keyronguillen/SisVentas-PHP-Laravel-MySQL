@@ -16,6 +16,7 @@ class Navigation
     public static function for(User $user): array
     {
         $modules = [
+            ['Compras', 'purchases.index', 'shopping-cart', Permission::ManagePurchases],
             ['Categorías', 'categories.index', 'tag', Permission::ManageCatalog],
             ['Artículos', 'products.index', 'cube', Permission::ManageCatalog],
             ['Proveedores', 'suppliers.index', 'truck', Permission::ManagePurchases],

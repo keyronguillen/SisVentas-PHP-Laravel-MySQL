@@ -4,10 +4,10 @@ use App\Concerns\SearchesRecords;
 use App\Enums\Permission;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\Money;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Number;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -165,7 +165,7 @@ new #[Title('Artículos')] class extends Component {
                     <flux:table.cell class="font-mono">{{ $product->code }}</flux:table.cell>
                     <flux:table.cell variant="strong">{{ $product->name }}</flux:table.cell>
                     <flux:table.cell>{{ $product->category->name }}</flux:table.cell>
-                    <flux:table.cell align="end">{{ Number::currency((float) $product->price, config('sisventas.currency'), app()->getLocale()) }}</flux:table.cell>
+                    <flux:table.cell align="end">{{ Money::format($product->price) }}</flux:table.cell>
                     <flux:table.cell align="end">{{ $product->stock }}</flux:table.cell>
                     <flux:table.cell><x-status-badge :active="$product->is_active" /></flux:table.cell>
                     <flux:table.cell align="end"><x-row-actions :record="$product" :name="$product->name" /></flux:table.cell>

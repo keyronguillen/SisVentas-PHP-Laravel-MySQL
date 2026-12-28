@@ -34,6 +34,9 @@ quién hizo cada operación.
 ## Adaptarlo a tu país
 
 - **Moneda:** `SISVENTAS_CURRENCY` en `.env`, con el código ISO 4217 (`USD`, `PEN`, `CRC`, `MXN`...).
+- **Impuesto por defecto:** `SISVENTAS_TAX_RATE`, en porcentaje. Se puede cambiar en cada compra.
+- **Zona horaria:** `SISVENTAS_TIMEZONE`, por ejemplo `America/Lima`.
+- **Comprobantes:** `receipt_types` en `config/sisventas.php`.
 - **Documentos de clientes y proveedores:** `document_types` en `config/sisventas.php`.
 
 ## Uso diario
@@ -67,7 +70,7 @@ por variables de entorno.
 - [x] 0. Base: Laravel, Livewire, MySQL y Docker
 - [x] 1. Acceso: usuarios, roles e interfaz en español
 - [x] 2. Catálogo: categorías, artículos, clientes y proveedores
-- [ ] 3. Compras
+- [x] 3. Compras
 - [ ] 4. Ventas
 - [ ] 5. Panel, código de barras, PDF, moneda e impuestos
 - [ ] 6. Nube, GitHub Actions y DevSecOps

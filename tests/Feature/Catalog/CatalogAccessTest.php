@@ -12,7 +12,7 @@ class CatalogAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ROUTES = ['categories.index', 'products.index', 'suppliers.index', 'customers.index', 'users.index'];
+    private const ROUTES = ['purchases.index', 'categories.index', 'products.index', 'suppliers.index', 'customers.index', 'users.index'];
 
     /**
      * @return array<string, array{Role, list<string>}>
@@ -21,7 +21,7 @@ class CatalogAccessTest extends TestCase
     {
         return [
             'administrador' => [Role::Admin, self::ROUTES],
-            'almacén' => [Role::Warehouse, ['categories.index', 'products.index', 'suppliers.index']],
+            'almacén' => [Role::Warehouse, ['purchases.index', 'categories.index', 'products.index', 'suppliers.index']],
             'vendedor' => [Role::Seller, ['customers.index']],
         ];
     }

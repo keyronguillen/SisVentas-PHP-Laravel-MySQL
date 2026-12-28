@@ -23,10 +23,22 @@ return [
     | Datos que dependen del país
     |--------------------------------------------------------------------------
     |
-    | La moneda usa el código ISO 4217. Las claves de los documentos se guardan
+    | La moneda usa el código ISO 4217. Las claves de las listas se guardan
     | en la base de datos: cambia los nombres, pero no las claves ya usadas.
     |
     */
+
+    // Zona horaria para mostrar fechas. La base de datos siempre guarda UTC.
+    'timezone' => env('SISVENTAS_TIMEZONE', 'UTC'),
+
+    // Porcentaje que aparece al registrar una operación; se puede cambiar en cada una.
+    'tax_rate' => env('SISVENTAS_TAX_RATE', '0'),
+
+    'receipt_types' => [
+        'invoice' => 'Factura',
+        'receipt' => 'Recibo',
+        'ticket' => 'Tiquete',
+    ],
 
     'currency' => env('SISVENTAS_CURRENCY', 'USD'),
 
