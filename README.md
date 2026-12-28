@@ -20,6 +20,17 @@ Abre <http://localhost:8000>. El último comando crea el administrador `admin@si
 y muestra su contraseña, salvo que ya la hayas definido en `ADMIN_PASSWORD` dentro de `.env`.
 El registro público está desactivado.
 
+## Roles
+
+| Rol | Permisos |
+|---|---|
+| Administrador | Todo, incluida la gestión de usuarios |
+| Vendedor | Ventas |
+| Almacén | Catálogo y compras |
+
+Se definen en `app/Enums/Role.php`. Los usuarios se desactivan, no se borran, para conservar
+quién hizo cada operación.
+
 ## Uso diario
 
 | Acción | Comando |
@@ -49,7 +60,7 @@ por variables de entorno.
 ## Fases
 
 - [x] 0. Base: Laravel, Livewire, MySQL y Docker
-- [ ] 1. Acceso: usuarios, roles e interfaz en español
+- [x] 1. Acceso: usuarios, roles e interfaz en español
 - [ ] 2. Catálogo: categorías, artículos, clientes y proveedores
 - [ ] 3. Compras
 - [ ] 4. Ventas

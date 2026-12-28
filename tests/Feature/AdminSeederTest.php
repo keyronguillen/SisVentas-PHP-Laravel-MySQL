@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Role;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +23,7 @@ class AdminSeederTest extends TestCase
 
         $admin = User::sole();
         $this->assertSame('admin@example.test', $admin->email);
+        $this->assertSame(Role::Admin, $admin->role);
         $this->assertTrue(Hash::check('primera-clave', $admin->password));
     }
 
