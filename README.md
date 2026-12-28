@@ -1,5 +1,8 @@
 # SisVentas
 
+[![CI](https://github.com/keyronguillen/SisVentas-PHP-Laravel-MySQL/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/keyronguillen/SisVentas-PHP-Laravel-MySQL/actions/workflows/ci.yml)
+[![Seguridad](https://github.com/keyronguillen/SisVentas-PHP-Laravel-MySQL/actions/workflows/seguridad.yml/badge.svg?branch=main)](https://github.com/keyronguillen/SisVentas-PHP-Laravel-MySQL/actions/workflows/seguridad.yml)
+
 Sistema web de compras, ventas y almacén. Toma los módulos del curso
 [Diseño Sistema web PHP con Laravel y MySQL](https://youtube.com/playlist?list=PLZPrWDz1MolrxS1uw-u7PrnK66DCFmhDR)
 (Laravel 5.2, 2016) y los rehace con tecnología actual.
@@ -68,6 +71,18 @@ docker build --target production -t sisventas .
 Incluye el código y los assets compilados, y se ejecuta sin root. La configuración se pasa
 por variables de entorno.
 
+## Pipelines
+
+GitHub Actions los ejecuta en cada push a `main` y en cada pull request. Ninguno publica ni despliega.
+
+| Pipeline | Qué comprueba |
+|---|---|
+| CI | Formato, análisis estático, pruebas en MySQL, y que la imagen de producción arranca sin vulnerabilidades graves con arreglo |
+| Seguridad | Dependencias vulnerables, secretos en el historial y los propios pipelines. También cada lunes |
+
+Dependabot propone cada semana las actualizaciones como pull requests. Las herramientas que
+los pipelines ejecutan con `docker run` (Gitleaks, Actionlint, Zizmor y Trivy) se actualizan a mano.
+
 ## Fases
 
 - [x] 0. Base: Laravel, Livewire, MySQL y Docker
@@ -76,5 +91,6 @@ por variables de entorno.
 - [x] 3. Compras
 - [x] 4. Ventas
 - [x] 5. Panel, código de barras, PDF, moneda e impuestos
-- [ ] 6. Nube, GitHub Actions y DevSecOps
+- [x] 6a. GitHub Actions y DevSecOps
+- [ ] 6b. Publicar en la nube
 - [ ] 7. Kubernetes (opcional)
