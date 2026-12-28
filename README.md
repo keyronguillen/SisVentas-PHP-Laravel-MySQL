@@ -82,6 +82,7 @@ GitHub Actions los ejecuta en cada push a `main` y en cada pull request. Ninguno
 
 Dependabot propone cada semana las actualizaciones como pull requests. Las herramientas que
 los pipelines ejecutan con `docker run` (Gitleaks, Actionlint, Zizmor y Trivy) se actualizan a mano.
+También `vite-plus`, que debe subir a la vez que el alias `vite` de `package.json` (en sus dos apariciones).
 
 ## Fases
 

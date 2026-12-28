@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1
 
+# Única línea con la versión de Node: la comparten desarrollo y producción.
+FROM node:26-trixie-slim AS node
+
 # --- Base común: PHP 8.5 + FrankenPHP ---
 FROM dunglas/frankenphp:1-php8.5 AS base
 RUN install-php-extensions pdo_mysql intl gd zip bcmath pcntl opcache
@@ -11,8 +14,8 @@ EXPOSE 8000
 # --- Desarrollo: el código se monta desde el equipo ---
 FROM base AS dev
 RUN apt-get update && apt-get install -y --no-install-recommends git unzip && rm -rf /var/lib/apt/lists/*
-COPY --from=node:24-trixie-slim /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:24-trixie-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 RUN cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
@@ -29,7 +32,7 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev --no-scripts
 
 # --- CSS y JS compilados ---
-FROM node:24-trixie-slim AS assets
+FROM node AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

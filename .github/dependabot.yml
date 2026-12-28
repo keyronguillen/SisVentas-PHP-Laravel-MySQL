@@ -14,6 +14,10 @@ updates:
     directory: /
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    # vite-plus y el alias "vite" de package.json deben subir a la vez y a mano:
+    # Dependabot solo sube el primero y la compilación falla.
+    ignore:
+      - dependency-name: vite-plus
     groups:
       javascript: { update-types: [minor, patch] }
 
