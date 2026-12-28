@@ -99,7 +99,7 @@ new #[Title('Artículos')] class extends Component {
             'code' => ['required', 'string', 'max:50', Rule::unique(Product::class)->ignore($this->productId)],
             'name' => ['required', 'string', 'max:100'],
             'description' => ['string', 'max:500'],
-            'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
+            'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ]);
 
         $product->fill([...$validated, 'description' => $this->description ?: null])->save();

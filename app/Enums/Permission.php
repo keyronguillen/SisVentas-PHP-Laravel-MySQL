@@ -11,4 +11,5 @@ enum Permission: string
     case ManageCatalog = 'manage-catalog';
     case ManagePurchases = 'manage-purchases';
     case ManageSales = 'manage-sales';
+    case CancelSales = 'cancel-sales';
 }

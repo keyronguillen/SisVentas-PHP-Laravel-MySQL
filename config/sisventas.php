@@ -28,10 +28,13 @@ return [
     |
     */
 
+    // Nombre que aparece en los comprobantes.
+    'business_name' => env('SISVENTAS_BUSINESS_NAME', env('APP_NAME', 'SisVentas')),
+
     // Zona horaria para mostrar fechas. La base de datos siempre guarda UTC.
     'timezone' => env('SISVENTAS_TIMEZONE', 'UTC'),
 
-    // Porcentaje que aparece al registrar una operación; se puede cambiar en cada una.
+    // Porcentaje de impuesto. Fijo en las ventas; en cada compra se puede cambiar.
     'tax_rate' => env('SISVENTAS_TAX_RATE', '0'),
 
     'receipt_types' => [

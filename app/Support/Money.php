@@ -10,18 +10,23 @@ use Illuminate\Support\Number;
 class Money
 {
     /**
+     * Importe de una línea. El descuento es un importe y nunca la deja en negativo.
+     *
      * @param  numeric-string  $price
+     * @param  numeric-string  $discount
      * @return numeric-string
      */
-    public static function line(int $quantity, string $price): string
+    public static function line(int $quantity, string $price, string $discount = '0'): string
     {
-        return bcmul((string) $quantity, $price, 2);
+        $total = bcsub(bcmul((string) $quantity, $price, 2), $discount, 2);
+
+        return bccomp($total, '0', 2) < 0 ? '0.00' : $total;
     }
 
     /**
      * Suma las líneas y añade el impuesto, redondeado al céntimo.
      *
-     * @param  iterable<array{quantity: int, price: numeric-string}>  $lines
+     * @param  iterable<array{quantity: int, price: numeric-string, discount?: numeric-string}>  $lines
      * @param  numeric-string  $taxRate  Porcentaje, por ejemplo "13" o "18.5".
      * @return array{subtotal: numeric-string, tax: numeric-string, total: numeric-string}
      */
@@ -30,7 +35,7 @@ class Money
         $subtotal = '0.00';
 
         foreach ($lines as $line) {
-            $subtotal = bcadd($subtotal, self::line($line['quantity'], $line['price']), 2);
+            $subtotal = bcadd($subtotal, self::line($line['quantity'], $line['price'], $line['discount'] ?? '0'), 2);
         }
 
         // Sumar medio céntimo y truncar redondea hacia arriba desde 0,005.

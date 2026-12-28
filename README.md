@@ -24,7 +24,7 @@ El registro público está desactivado.
 
 | Rol | Permisos |
 |---|---|
-| Administrador | Todo, incluida la gestión de usuarios |
+| Administrador | Todo, incluidos los usuarios y la anulación de ventas |
 | Vendedor | Clientes y ventas |
 | Almacén | Categorías, artículos, proveedores y compras |
 
@@ -34,7 +34,8 @@ quién hizo cada operación.
 ## Adaptarlo a tu país
 
 - **Moneda:** `SISVENTAS_CURRENCY` en `.env`, con el código ISO 4217 (`USD`, `PEN`, `CRC`, `MXN`...).
-- **Impuesto por defecto:** `SISVENTAS_TAX_RATE`, en porcentaje. Se puede cambiar en cada compra.
+- **Nombre del negocio:** `SISVENTAS_BUSINESS_NAME`, para los comprobantes.
+- **Impuesto:** `SISVENTAS_TAX_RATE`, en porcentaje. Se suma al precio de venta; en cada compra se puede cambiar.
 - **Zona horaria:** `SISVENTAS_TIMEZONE`, por ejemplo `America/Lima`.
 - **Comprobantes:** `receipt_types` en `config/sisventas.php`.
 - **Documentos de clientes y proveedores:** `document_types` en `config/sisventas.php`.
@@ -71,7 +72,7 @@ por variables de entorno.
 - [x] 1. Acceso: usuarios, roles e interfaz en español
 - [x] 2. Catálogo: categorías, artículos, clientes y proveedores
 - [x] 3. Compras
-- [ ] 4. Ventas
+- [x] 4. Ventas
 - [ ] 5. Panel, código de barras, PDF, moneda e impuestos
 - [ ] 6. Nube, GitHub Actions y DevSecOps
 - [ ] 7. Kubernetes (opcional)

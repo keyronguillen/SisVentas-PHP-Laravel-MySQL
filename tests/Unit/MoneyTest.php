@@ -30,4 +30,10 @@ class MoneyTest extends TestCase
     {
         $this->assertSame(['subtotal' => '0.00', 'tax' => '0.00', 'total' => '0.00'], Money::totals([], '13'));
     }
+
+    public function test_a_discount_never_makes_a_line_negative(): void
+    {
+        $this->assertSame('9.50', Money::line(2, '5.00', '0.50'));
+        $this->assertSame('0.00', Money::line(2, '5.00', '10.01'));
+    }
 }

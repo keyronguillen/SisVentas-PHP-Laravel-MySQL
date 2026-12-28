@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Purchases\RegisterPurchase;
+use App\Concerns\SelectsProducts;
 use App\Enums\Permission;
 use App\Models\Product;
 use App\Models\Supplier;
@@ -14,12 +15,13 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Nueva compra')] class extends Component {
+    use SelectsProducts;
+
     public string $supplier_id = '';
     public string $receipt_type = '';
     public string $receipt_number = '';
     public string $purchased_on = '';
     public string $tax_rate = '';
-    public string $productSearch = '';
 
     /** @var list<array{product_id: int, quantity: string, unit_cost: string}> */
     public array $items = [];
@@ -46,38 +48,6 @@ new #[Title('Nueva compra')] class extends Component {
     }
 
     /**
-     * @return Collection<int, Product>
-     */
-    #[Computed]
-    public function matches(): Collection
-    {
-        $term = trim($this->productSearch);
-
-        if ($term === '') {
-            return new Collection;
-        }
-
-        return Product::query()
-            ->where('is_active', true)
-            ->whereAny(['name', 'code'], 'like', '%'.addcslashes($term, '%_\\').'%')
-            ->orderByRaw('code = ? desc', [$term])
-            ->orderBy('name')
-            ->limit(8)
-            ->get();
-    }
-
-    /**
-     * Artículos de las líneas, por id.
-     *
-     * @return Collection<int, Product>
-     */
-    #[Computed]
-    public function products(): Collection
-    {
-        return Product::query()->findMany(array_column($this->items, 'product_id'))->keyBy('id');
-    }
-
-    /**
      * Totales provisionales: las líneas incompletas cuentan como cero.
      *
      * @return array{subtotal: string, tax: string, total: string}
@@ -96,44 +66,6 @@ new #[Title('Nueva compra')] class extends Component {
         return Money::line($this->quantity($this->items[$index]), $this->amount($this->items[$index]['unit_cost']));
     }
 
-    /**
-     * Intro en el buscador: añade el código exacto (lector) o el único resultado.
-     */
-    public function addFromSearch(): void
-    {
-        $term = trim($this->productSearch);
-        $product = $this->matches->first(fn (Product $product): bool => strcasecmp($product->code, $term) === 0)
-            ?? ($this->matches->count() === 1 ? $this->matches->first() : null);
-
-        if ($product !== null) {
-            $this->addProduct($product->id);
-        }
-    }
-
-    public function addProduct(int $id): void
-    {
-        $product = Product::query()->where('is_active', true)->findOrFail($id);
-        $index = array_search($product->id, array_column($this->items, 'product_id'), true);
-
-        if ($index === false) {
-            $this->items[] = ['product_id' => $product->id, 'quantity' => '1', 'unit_cost' => ''];
-        } else {
-            $this->items[$index]['quantity'] = (string) ($this->quantity($this->items[$index]) + 1);
-        }
-
-        $this->productSearch = '';
-        $this->resetValidation('items');
-        unset($this->matches, $this->products, $this->totals);
-    }
-
-    public function removeItem(int $index): void
-    {
-        unset($this->items[$index]);
-        $this->items = array_values($this->items);
-        $this->resetValidation();
-        unset($this->products, $this->totals);
-    }
-
     public function save(RegisterPurchase $register): void
     {
         $this->receipt_number = trim($this->receipt_number);
@@ -147,7 +79,7 @@ new #[Title('Nueva compra')] class extends Component {
             'items' => ['required', 'array', 'list', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists(Product::class, 'id')->where('is_active', true)],
             'items.*.quantity' => ['required', 'integer', 'between:1,100000'],
-            'items.*.unit_cost' => ['required', 'numeric', 'decimal:0,2', 'between:0,9999999.99'],
+            'items.*.unit_cost' => ['required', 'numeric', 'decimal:0,2', 'between:0,99999999.99'],
         ], [
             'items.required' => 'Añade al menos un artículo.',
             'items.*.product_id.exists' => 'Este artículo ya no está activo. Quítalo para continuar.',
@@ -179,17 +111,9 @@ new #[Title('Nueva compra')] class extends Component {
         return now(config('sisventas.timezone'))->toDateString();
     }
 
-    /**
-     * @param  array{quantity: mixed}  $item
-     */
-    private function quantity(array $item): int
+    protected function newLine(Product $product): array
     {
-        return (int) filter_var($item['quantity'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 100000]]);
-    }
-
-    private function amount(mixed $value): string
-    {
-        return is_scalar($value) && preg_match('/^\d{1,7}(\.\d{1,2})?$/', (string) $value) === 1 ? (string) $value : '0';
+        return ['unit_cost' => ''];
     }
 }; ?>
 
@@ -225,36 +149,9 @@ new #[Title('Nueva compra')] class extends Component {
 
         <flux:separator />
 
-        <div class="relative max-w-lg">
-            <flux:input
-                wire:model.live.debounce.250ms="productSearch"
-                wire:keydown.enter.prevent="addFromSearch"
-                label="Añadir artículo"
-                placeholder="Lee el código de barras o busca por nombre"
-                icon="magnifying-glass"
-                autocomplete="off"
-            />
+        <x-product-search :search="$productSearch" :matches="$this->matches" />
 
-            @if (trim($productSearch) !== '')
-                <div class="absolute z-10 mt-1 w-full rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-600 dark:bg-zinc-700">
-                    @forelse ($this->matches as $match)
-                        <button
-                            type="button"
-                            wire:key="match-{{ $match->id }}"
-                            wire:click="addProduct({{ $match->id }})"
-                            class="flex w-full justify-between gap-4 rounded-md px-3 py-2 text-start text-sm hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-600 dark:focus-visible:bg-zinc-600"
-                        >
-                            <span>{{ $match->name }}</span>
-                            <span class="font-mono text-zinc-500 dark:text-zinc-400">{{ $match->code }}</span>
-                        </button>
-                    @empty
-                        <p class="px-3 py-2 text-sm">Ningún artículo activo coincide.</p>
-                    @endforelse
-                </div>
-            @endif
-        </div>
-
-        <flux:error name="items" />
+        <flux:error name="items" :nested="false" />
 
         <flux:table>
             <flux:table.columns>
