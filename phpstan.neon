@@ -13,7 +13,7 @@ parameters:
     level: 7
 
     ignoreErrors:
-        # Este trait se usa en componentes Livewire de resources/views, que PHPStan no analiza.
+        # Estos traits se usan en componentes Livewire de resources/views, que PHPStan no analiza.
         -
             identifier: trait.unused
-            path: app/Concerns/ProfileValidationRules.php
+            path: app/Concerns/*

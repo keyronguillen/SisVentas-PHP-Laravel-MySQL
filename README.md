@@ -25,11 +25,16 @@ El registro público está desactivado.
 | Rol | Permisos |
 |---|---|
 | Administrador | Todo, incluida la gestión de usuarios |
-| Vendedor | Ventas |
-| Almacén | Catálogo y compras |
+| Vendedor | Clientes y ventas |
+| Almacén | Categorías, artículos, proveedores y compras |
 
 Se definen en `app/Enums/Role.php`. Los usuarios se desactivan, no se borran, para conservar
 quién hizo cada operación.
+
+## Adaptarlo a tu país
+
+- **Moneda:** `SISVENTAS_CURRENCY` en `.env`, con el código ISO 4217 (`USD`, `PEN`, `CRC`, `MXN`...).
+- **Documentos de clientes y proveedores:** `document_types` en `config/sisventas.php`.
 
 ## Uso diario
 
@@ -61,7 +66,7 @@ por variables de entorno.
 
 - [x] 0. Base: Laravel, Livewire, MySQL y Docker
 - [x] 1. Acceso: usuarios, roles e interfaz en español
-- [ ] 2. Catálogo: categorías, artículos, clientes y proveedores
+- [x] 2. Catálogo: categorías, artículos, clientes y proveedores
 - [ ] 3. Compras
 - [ ] 4. Ventas
 - [ ] 5. Panel, código de barras, PDF, moneda e impuestos

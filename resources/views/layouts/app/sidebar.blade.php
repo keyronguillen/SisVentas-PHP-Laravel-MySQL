@@ -16,11 +16,11 @@
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
 
-                    @can(App\Enums\Permission::ManageUsers->value)
-                        <flux:sidebar.item icon="users" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>
-                            Usuarios
+                    @foreach (App\Support\Navigation::for(auth()->user()) as $module)
+                        <flux:sidebar.item :icon="$module['icon']" :href="route($module['route'])" :current="request()->routeIs($module['route'])" wire:navigate>
+                            {{ $module['label'] }}
                         </flux:sidebar.item>
-                    @endcan
+                    @endforeach
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

@@ -5,10 +5,10 @@
             <flux:subheading>Tu rol: {{ auth()->user()->role->label() }}</flux:subheading>
         </div>
 
-        @can(App\Enums\Permission::ManageUsers->value)
-            <flux:button :href="route('users.index')" icon="users" wire:navigate>Gestionar usuarios</flux:button>
-        @else
-            <flux:text>Todavía no hay módulos disponibles para tu rol.</flux:text>
-        @endcan
+        <div class="flex flex-wrap gap-3">
+            @foreach (App\Support\Navigation::for(auth()->user()) as $module)
+                <flux:button :href="route($module['route'])" :icon="$module['icon']" wire:navigate>{{ $module['label'] }}</flux:button>
+            @endforeach
+        </div>
     </div>
 </x-layouts::app>

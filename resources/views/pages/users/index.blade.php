@@ -2,6 +2,7 @@
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Concerns\SearchesRecords;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\User;
@@ -13,15 +14,10 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
-use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 new #[Title('Usuarios')] class extends Component {
-    use PasswordValidationRules, ProfileValidationRules, WithPagination;
-
-    #[Url(as: 'buscar', except: '')]
-    public string $search = '';
+    use PasswordValidationRules, ProfileValidationRules, SearchesRecords;
 
     #[Locked]
     public ?int $userId = null;
@@ -46,18 +42,11 @@ new #[Title('Usuarios')] class extends Component {
     #[Computed]
     public function users(): LengthAwarePaginator
     {
-        $term = '%'.addcslashes(trim($this->search), '%_\\').'%';
-
         return User::query()
-            ->when(trim($this->search) !== '', fn ($query) => $query->whereAny(['name', 'email'], 'like', $term))
+            ->whereAny(['name', 'email'], 'like', $this->searchPattern())
             ->orderBy('name')
             ->orderBy('id')
             ->paginate(10);
-    }
-
-    public function updatedSearch(): void
-    {
-        $this->resetPage();
     }
 
     public function create(): void
@@ -132,14 +121,9 @@ new #[Title('Usuarios')] class extends Component {
 }; ?>
 
 <section class="w-full space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-            <flux:heading size="xl" level="1">Usuarios</flux:heading>
-            <flux:subheading>Quién puede entrar al sistema y con qué rol</flux:subheading>
-        </div>
-
-        <flux:button variant="primary" icon="plus" wire:click="create" data-test="create-user">Nuevo usuario</flux:button>
-    </div>
+    <x-page-header title="Usuarios" subtitle="Quién puede entrar al sistema y con qué rol">
+        <flux:button variant="primary" icon="plus" wire:click="create">Nuevo usuario</flux:button>
+    </x-page-header>
 
     <flux:input
         wire:model.live.debounce.300ms="search"
@@ -171,24 +155,10 @@ new #[Title('Usuarios')] class extends Component {
                     <flux:table.cell>{{ $user->email }}</flux:table.cell>
                     <flux:table.cell>{{ $user->role->label() }}</flux:table.cell>
                     <flux:table.cell>
-                        <flux:badge size="sm" :color="$user->is_active ? 'green' : 'zinc'">
-                            {{ $user->is_active ? 'Activo' : 'Inactivo' }}
-                        </flux:badge>
+                        <x-status-badge :active="$user->is_active" />
                     </flux:table.cell>
                     <flux:table.cell align="end">
-                        <flux:button size="sm" variant="ghost" wire:click="edit({{ $user->id }})">Editar</flux:button>
-                        @unless ($user->is(auth()->user()))
-                            @if ($user->is_active)
-                                <flux:button
-                                    size="sm"
-                                    variant="ghost"
-                                    wire:click="toggleActive({{ $user->id }})"
-                                    wire:confirm="¿Desactivar a {{ $user->name }}? Ya no podrá entrar al sistema."
-                                >Desactivar</flux:button>
-                            @else
-                                <flux:button size="sm" variant="ghost" wire:click="toggleActive({{ $user->id }})">Activar</flux:button>
-                            @endif
-                        @endunless
+                        <x-row-actions :record="$user" :name="$user->name" :can-toggle="! $user->is(auth()->user())" />
                     </flux:table.cell>
                 </flux:table.row>
             @empty
@@ -234,12 +204,7 @@ new #[Title('Usuarios')] class extends Component {
                 viewable
             />
 
-            <div class="flex justify-end gap-2">
-                <flux:modal.close>
-                    <flux:button variant="ghost">Cancelar</flux:button>
-                </flux:modal.close>
-                <flux:button type="submit" variant="primary" data-test="save-user">Guardar</flux:button>
-            </div>
+            <x-form-buttons />
         </form>
     </flux:modal>
 </section>

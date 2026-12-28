@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\Permission;
+use App\Models\User;
+
+/**
+ * Módulos del sistema. El menú lateral y el inicio usan esta misma lista.
+ */
+class Navigation
+{
+    /**
+     * @return list<array{label: string, route: string, icon: string}>
+     */
+    public static function for(User $user): array
+    {
+        $modules = [
+            ['Categorías', 'categories.index', 'tag', Permission::ManageCatalog],
+            ['Artículos', 'products.index', 'cube', Permission::ManageCatalog],
+            ['Proveedores', 'suppliers.index', 'truck', Permission::ManagePurchases],
+            ['Clientes', 'customers.index', 'identification', Permission::ManageSales],
+            ['Usuarios', 'users.index', 'users', Permission::ManageUsers],
+        ];
+
+        $allowed = [];
+
+        foreach ($modules as [$label, $route, $icon, $permission]) {
+            if ($user->role->allows($permission)) {
+                $allowed[] = compact('label', 'route', 'icon');
+            }
+        }
+
+        return $allowed;
+    }
+}
