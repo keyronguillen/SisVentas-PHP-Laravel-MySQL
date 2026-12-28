@@ -37,6 +37,12 @@ return [
     // Porcentaje de impuesto. Fijo en las ventas; en cada compra se puede cambiar.
     'tax_rate' => env('SISVENTAS_TAX_RATE', '0'),
 
+    // Papel de los comprobantes en PDF: letter (carta) o a4.
+    'paper' => env('SISVENTAS_PAPER', 'letter'),
+
+    // El panel avisa de los artículos con estas unidades o menos.
+    'low_stock' => env('SISVENTAS_LOW_STOCK', 5),
+
     'receipt_types' => [
         'invoice' => 'Factura',
         'receipt' => 'Recibo',

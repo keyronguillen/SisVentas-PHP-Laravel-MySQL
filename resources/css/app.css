@@ -23,6 +23,10 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
+    /* Colores de los gráficos, comprobados para daltonismo en claro y oscuro. */
+    --color-chart-sales: #257de0;
+    --color-chart-purchases: #f47230;
+
     --color-accent: var(--color-neutral-800);
     --color-accent-content: var(--color-neutral-800);
     --color-accent-foreground: var(--color-white);
@@ -30,6 +34,8 @@
 
 @layer theme {
     .dark {
+        --color-chart-sales: #338ced;
+        --color-chart-purchases: #e76624;
         --color-accent: var(--color-white);
         --color-accent-content: var(--color-white);
         --color-accent-foreground: var(--color-neutral-800);

@@ -6,7 +6,7 @@ use App\Enums\Permission;
 use App\Models\User;
 
 /**
- * Módulos del sistema. El menú lateral y el inicio usan esta misma lista.
+ * Módulos del sistema. Los muestra el menú lateral.
  */
 class Navigation
 {

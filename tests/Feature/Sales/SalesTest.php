@@ -222,8 +222,19 @@ class SalesTest extends TestCase
         $sale = $this->sale($this->product());
         $this->actingAs(User::factory()->create(['role' => Role::Warehouse]));
 
-        foreach (['sales.index', 'sales.create', 'sales.show', 'sales.receipt'] as $route) {
-            $this->get(route($route, in_array($route, ['sales.show', 'sales.receipt'], true) ? $sale : []))->assertForbidden();
+        foreach (['sales.index', 'sales.create', 'sales.show', 'sales.receipt', 'sales.pdf'] as $route) {
+            $this->get(route($route, in_array($route, ['sales.show', 'sales.receipt', 'sales.pdf'], true) ? $sale : []))->assertForbidden();
         }
+    }
+
+    public function test_the_pdf_uses_the_configured_paper(): void
+    {
+        config(['sisventas.paper' => 'a4']);
+        $sale = $this->sale($this->product());
+
+        $response = $this->get(route('sales.pdf', $sale))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
+        $this->assertStringContainsString('595.280 841.890', (string) $response->getContent());
     }
 }

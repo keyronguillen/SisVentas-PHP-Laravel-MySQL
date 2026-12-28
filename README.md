@@ -35,6 +35,8 @@ quién hizo cada operación.
 
 - **Moneda:** `SISVENTAS_CURRENCY` en `.env`, con el código ISO 4217 (`USD`, `PEN`, `CRC`, `MXN`...).
 - **Nombre del negocio:** `SISVENTAS_BUSINESS_NAME`, para los comprobantes.
+- **Papel de los PDF:** `SISVENTAS_PAPER`, `letter` (carta) o `a4`.
+- **Aviso de reposición:** `SISVENTAS_LOW_STOCK`, unidades a partir de las que avisa el panel.
 - **Impuesto:** `SISVENTAS_TAX_RATE`, en porcentaje. Se suma al precio de venta; en cada compra se puede cambiar.
 - **Zona horaria:** `SISVENTAS_TIMEZONE`, por ejemplo `America/Lima`.
 - **Comprobantes:** `receipt_types` en `config/sisventas.php`.
@@ -73,6 +75,6 @@ por variables de entorno.
 - [x] 2. Catálogo: categorías, artículos, clientes y proveedores
 - [x] 3. Compras
 - [x] 4. Ventas
-- [ ] 5. Panel, código de barras, PDF, moneda e impuestos
+- [x] 5. Panel, código de barras, PDF, moneda e impuestos
 - [ ] 6. Nube, GitHub Actions y DevSecOps
 - [ ] 7. Kubernetes (opcional)

@@ -39,6 +39,7 @@ new #[Title('Detalle de venta')] class extends Component {
         <div class="flex flex-wrap gap-2">
             <flux:button variant="ghost" icon="arrow-left" :href="route('sales.index')" wire:navigate>Ventas</flux:button>
             <flux:button icon="printer" :href="route('sales.receipt', $sale)" target="_blank">Comprobante</flux:button>
+            <flux:button icon="document-text" :href="route('sales.pdf', $sale)" target="_blank">PDF</flux:button>
             @if (! $sale->isCancelled() && auth()->user()->can(Permission::CancelSales->value))
                 <flux:button variant="danger" wire:click="cancel" wire:confirm="¿Anular esta venta? Sus unidades volverán al stock y no se puede deshacer.">Anular</flux:button>
             @endif

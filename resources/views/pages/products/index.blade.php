@@ -96,11 +96,11 @@ new #[Title('Artículos')] class extends Component {
             'category_id' => ['required', Rule::exists(Category::class, 'id')->where(
                 fn ($query) => $query->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $product->category_id)),
             )],
-            'code' => ['required', 'string', 'max:50', Rule::unique(Product::class)->ignore($this->productId)],
+            'code' => ['required', 'string', 'ascii', 'max:50', Rule::unique(Product::class)->ignore($this->productId)],
             'name' => ['required', 'string', 'max:100'],
             'description' => ['string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
-        ]);
+        ], ['code.ascii' => 'El código no puede llevar acentos ni eñes: los lectores no los admiten.']);
 
         $product->fill([...$validated, 'description' => $this->description ?: null])->save();
 
@@ -127,7 +127,10 @@ new #[Title('Artículos')] class extends Component {
 
 <section class="w-full space-y-6">
     <x-page-header title="Artículos" subtitle="Productos que compras y vendes">
-        <flux:button variant="primary" icon="plus" wire:click="create" :disabled="$this->categories->where('is_active', true)->isEmpty()">Nuevo artículo</flux:button>
+        <div class="flex flex-wrap gap-2">
+            <flux:button icon="qr-code" :href="route('products.labels')" wire:navigate>Etiquetas</flux:button>
+            <flux:button variant="primary" icon="plus" wire:click="create" :disabled="$this->categories->where('is_active', true)->isEmpty()">Nuevo artículo</flux:button>
+        </div>
     </x-page-header>
 
     @if ($this->categories->where('is_active', true)->isEmpty())

@@ -44,6 +44,14 @@ class Money
         return ['subtotal' => $subtotal, 'tax' => $tax, 'total' => bcadd($subtotal, $tax, 2)];
     }
 
+    /**
+     * Porcentaje sin ceros sobrantes: "13.00" se muestra como "13".
+     */
+    public static function rate(string $rate): string
+    {
+        return rtrim(rtrim(number_format((float) $rate, 2, ',', ''), '0'), ',');
+    }
+
     public static function format(string $amount): string
     {
         return (string) Number::currency((float) $amount, config()->string('sisventas.currency'), app()->getLocale());

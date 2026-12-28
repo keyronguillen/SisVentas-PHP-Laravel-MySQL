@@ -3,16 +3,18 @@
 use App\Enums\ContactType;
 use App\Enums\Permission;
 use App\Models\Sale;
+use App\Support\Pdf;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('dashboard', 'dashboard')->name('dashboard');
+    Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
     Route::middleware('can:'.Permission::ManageCatalog->value)->group(function () {
         Route::livewire('categorias', 'pages::categories.index')->name('categories.index');
         Route::livewire('articulos', 'pages::products.index')->name('products.index');
+        Route::livewire('articulos/etiquetas', 'pages::products.labels')->name('products.labels');
     });
 
     Route::middleware('can:'.Permission::ManageSales->value)->group(function () {
@@ -22,6 +24,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('ventas/{sale}/comprobante', fn (Sale $sale) => view('sales.receipt', [
             'sale' => $sale->load('items.product', 'customer', 'user'),
         ]))->whereNumber('sale')->name('sales.receipt');
+        Route::get('ventas/{sale}/pdf', fn (Sale $sale) => response(
+            Pdf::render('sales.pdf', ['sale' => $sale->load('items.product', 'customer', 'user')], config()->string('sisventas.paper')),
+            headers: ['Content-Type' => 'application/pdf', 'Content-Disposition' => "inline; filename=\"venta-{$sale->id}.pdf\""],
+        ))->whereNumber('sale')->name('sales.pdf');
     });
 
     Route::middleware('can:'.Permission::ManagePurchases->value)->group(function () {
