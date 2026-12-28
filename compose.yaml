@@ -1,10 +1,12 @@
 # Entorno de desarrollo local. Los puertos solo se abren en este equipo (127.0.0.1).
+# "restart" los enciende solos al abrir Docker Desktop, salvo que los apagues tú.
 name: sisventas
 
 services:
   app:
     build: { context: ., target: dev }
     image: sisventas-dev
+    restart: unless-stopped
     ports: ["127.0.0.1:${APP_PORT:-8000}:8000"]
     environment:
       # Las vistas compiladas quedan dentro del contenedor: mucho más rápido en Windows.
@@ -25,6 +27,7 @@ services:
   vite:
     image: sisventas-dev
     pull_policy: never
+    restart: unless-stopped
     entrypoint: ["sh", "docker/vite-dev.sh"]
     environment:
       VITE_DOCKER: "1"
@@ -39,6 +42,7 @@ services:
 
   db:
     image: mysql:9.7
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:?Falta el archivo .env}
       MYSQL_USER: ${DB_USERNAME:?Falta DB_USERNAME en .env}
@@ -53,6 +57,30 @@ services:
       timeout: 5s
       retries: 20
       start_period: 60s
+
+  # Una copia diaria de la base de datos en la carpeta "copias" (ver README).
+  copias:
+    image: mysql:9.7
+    restart: unless-stopped
+    init: true
+    entrypoint: ["copia", "vigilar"]
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      COPIAS_DIARIAS: ${COPIAS_DIARIAS:-30}
+      TZ: ${SISVENTAS_TIMEZONE:-UTC}
+    volumes:
+      - ./docker/copia.sh:/usr/local/bin/copia:ro
+      - ${COPIAS_DIR:-./copias}:/copias
+    healthcheck:
+      # Avisa si la última copia diaria tiene más de 26 horas.
+      test: ["CMD", "copia", "reciente"]
+      interval: 60s
+      start_period: 60s
+      start_interval: 3s
+    depends_on:
+      db: { condition: service_healthy }
 
 volumes:
   vendor:

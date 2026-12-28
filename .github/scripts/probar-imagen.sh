@@ -35,7 +35,8 @@ wait_for docker exec "$id-db" mysql -h127.0.0.1 -uprueba -pprueba -e 'SELECT 1' 
 wait_for docker exec "$id-app" curl -fsS http://localhost:8000/up
 
 docker exec "$id-app" php artisan migrate --force --seed --no-ansi >/dev/null
-docker exec "$id-app" curl -fsS http://localhost:8000/login | grep -q 'name="password"'
+login=$(docker exec "$id-app" curl -fsS http://localhost:8000/login)
+grep -q 'name="password"' <<<"$login"
 
 user=$(docker exec "$id-app" id -u)
 if [ "$user" -eq 0 ]; then echo "La imagen se ejecuta como root" >&2; exit 1; fi

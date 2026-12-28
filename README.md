@@ -50,14 +50,36 @@ quién hizo cada operación.
 | Acción | Comando |
 |---|---|
 | Encender | `docker compose up -d` |
-| Apagar (conserva los datos) | `docker compose down` |
+| Apagar (conserva los datos) | `docker compose stop` |
 | Ver registros | `docker compose logs -f app` |
 | Aplicar migraciones | `docker compose exec app php artisan migrate` |
 | Pruebas | `docker compose exec app php artisan test` |
 | Formato del código | `docker compose exec app vendor/bin/pint` |
 | Análisis estático | `docker compose exec app vendor/bin/phpstan analyse --memory-limit=1G` |
 
+Una vez encendido, vuelve a arrancar solo cada vez que se abre Docker Desktop. Para que eso ocurra
+al iniciar Windows, activa **Settings → General → Start Docker Desktop when you sign in**.
+
 `docker compose down -v` borra también la base de datos.
+
+## Copias de seguridad
+
+Cada día que el equipo esté encendido se guarda una copia en la carpeta `copias`. Se conservan las
+30 últimas diarias; las que hagas a mano no se borran nunca.
+
+| Acción | Comando |
+|---|---|
+| Hacer una copia ahora | `docker compose exec copias copia crear` |
+| Ver las copias | `docker compose exec copias copia lista` |
+| Restaurar una | `docker compose exec copias copia restaurar <archivo>` |
+
+Restaurar reemplaza todos los datos. Antes pide confirmación y guarda una copia de lo que había.
+
+- **Protégete de un fallo del disco:** en `.env`, apunta `COPIAS_DIR` a una carpeta sincronizada
+  (OneDrive, Google Drive) o a otro disco, y ejecuta `docker compose up -d`.
+- **Guarda también tu `.env`** en un lugar privado. Sin su `APP_KEY` no funcionaría la verificación
+  en dos pasos de los usuarios que la tengan activada.
+- Las copias contienen datos de tus clientes y no están cifradas. Git las ignora: no las subas.
 
 **MySQL Workbench:** host `127.0.0.1`, puerto `3306`, usuario y contraseña de `.env`
 (`DB_USERNAME`, `DB_PASSWORD`). Si el puerto está ocupado, define `DB_PORT_LOCAL` en `.env`.
@@ -92,6 +114,5 @@ También `vite-plus`, que debe subir a la vez que el alias `vite` de `package.js
 - [x] 3. Compras
 - [x] 4. Ventas
 - [x] 5. Panel, código de barras, PDF, moneda e impuestos
-- [x] 6a. GitHub Actions y DevSecOps
-- [ ] 6b. Publicar en la nube
+- [x] 6. GitHub Actions, DevSecOps y copias de seguridad
 - [ ] 7. Kubernetes (opcional)
