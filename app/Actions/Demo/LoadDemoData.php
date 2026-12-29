@@ -231,6 +231,7 @@ class LoadDemoData
                 'quantity' => $quantity,
                 'unit_price' => $products[$id]['price'],
                 'discount' => $hasDiscount ? bcmul(Money::line($quantity, $products[$id]['price']), '0.10', 2) : '0',
+                'tax_rate' => $this->taxRate(),
             ];
         }
 
@@ -241,6 +242,8 @@ class LoadDemoData
         $sale = $this->registerSale->handle($user, [
             'customer_id' => $this->random->getInt(1, 100) <= 55 ? null : $customers[$this->random->getInt(0, count($customers) - 1)],
             'receipt_type' => 'ticket',
+            'payment_method' => ['cash', 'card', 'transfer'][$this->random->getInt(0, 2)],
+            'payment_detail' => null,
         ], $items);
         $this->backdate($sale, $at);
 

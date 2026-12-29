@@ -5,6 +5,7 @@ use App\Concerns\SelectsProducts;
 use App\Enums\Permission;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Support\Fiscal;
 use App\Support\Money;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -12,7 +13,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -22,11 +22,10 @@ new #[Title('Nueva venta')] class extends Component {
     public string $customer_id = '';
     public string $receipt_type = '';
 
-    /** Impuesto con el que se calculó el total que ve el vendedor. */
-    #[Locked]
-    public string $tax_rate = '';
+    public string $payment_method = '';
+    public string $payment_detail = '';
 
-    /** @var list<array{product_id: int, quantity: string, unit_price: string, discount: string}> */
+    /** @var list<array{product_id: int, quantity: string, unit_price: string, discount: string, tax_rate: string}> */
     public array $items = [];
 
     public function boot(): void
@@ -37,7 +36,7 @@ new #[Title('Nueva venta')] class extends Component {
     public function mount(): void
     {
         $this->receipt_type = (string) array_key_first(config('sisventas.receipt_types'));
-        $this->tax_rate = (string) config('sisventas.tax_rate');
+        $this->payment_method = (string) array_key_first(Fiscal::paymentMethods());
     }
 
     /**
@@ -52,19 +51,17 @@ new #[Title('Nueva venta')] class extends Component {
     /**
      * Totales provisionales: las líneas incompletas cuentan como cero.
      *
-     * @return array{subtotal: string, tax: string, total: string}
+     * @return array{subtotal: string, tax: string, total: string, taxes: list<array{rate: string, tax: string}>}
      */
     #[Computed]
     public function totals(): array
     {
-        return Money::totals(
-            array_map(fn (array $item): array => [
-                'quantity' => $this->quantity($item),
-                'price' => $this->amount($item['unit_price']),
-                'discount' => $this->amount($item['discount']),
-            ], $this->items),
-            $this->tax_rate,
-        );
+        return Money::sum(array_map(function (array $item, int $index): array {
+            $base = $this->lineTotal($index);
+            $rate = $this->amount($item['tax_rate']);
+
+            return ['base' => $base, 'tax_rate' => $rate, 'tax' => Money::tax($base, $rate)];
+        }, $this->items, array_keys($this->items)));
     }
 
     public function lineTotal(int $index): string
@@ -76,22 +73,23 @@ new #[Title('Nueva venta')] class extends Component {
 
     public function save(RegisterSale $register): void
     {
+        $this->payment_detail = trim($this->payment_detail);
+
         $validated = $this->validate([
             'customer_id' => ['nullable', Rule::exists(Customer::class, 'id')->where('is_active', true)],
             'receipt_type' => ['required', Rule::in(array_keys(config('sisventas.receipt_types')))],
+            'payment_method' => ['required', Rule::in(array_keys(Fiscal::paymentMethods()))],
+            'payment_detail' => ['required_if:payment_method,other', 'string', 'max:100'],
             'items' => ['required', 'array', 'list', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists(Product::class, 'id')],
             'items.*.quantity' => ['required', 'integer', 'between:1,100000'],
             'items.*.unit_price' => ['required', 'numeric', 'decimal:0,2', 'between:0,99999999.99'],
             'items.*.discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
-        ], ['items.required' => 'Añade al menos un artículo.']);
-
-        if (bccomp($this->tax_rate, (string) config('sisventas.tax_rate'), 2) !== 0) {
-            $this->tax_rate = (string) config('sisventas.tax_rate');
-            unset($this->totals);
-
-            throw ValidationException::withMessages(['items' => 'El impuesto cambió. Revisa el nuevo total y vuelve a registrar.']);
-        }
+            'items.*.tax_rate' => ['required', 'numeric', 'decimal:0,2', 'between:0,100'],
+        ], [
+            'items.required' => 'Añade al menos un artículo.',
+            'payment_detail.required_if' => 'Escribe cómo pagó.',
+        ]);
 
         try {
             $sale = $register->handle(
@@ -99,12 +97,15 @@ new #[Title('Nueva venta')] class extends Component {
                 [
                     'customer_id' => $this->customer_id === '' ? null : (int) $this->customer_id,
                     'receipt_type' => $validated['receipt_type'],
+                    'payment_method' => $validated['payment_method'],
+                    'payment_detail' => $validated['payment_detail'] === '' ? null : $validated['payment_detail'],
                 ],
                 array_map(fn (array $item): array => [
                     'product_id' => (int) $item['product_id'],
                     'quantity' => (int) $item['quantity'],
                     'unit_price' => (string) $item['unit_price'],
                     'discount' => ($item['discount'] ?? '') === '' ? '0' : (string) $item['discount'],
+                    'tax_rate' => (string) $item['tax_rate'],
                 ], $validated['items']),
             );
         } catch (ValidationException $exception) {
@@ -118,13 +119,13 @@ new #[Title('Nueva venta')] class extends Component {
     }
 
     /**
-     * El precio siempre sale del artículo; el vendedor solo puede aplicar un descuento.
+     * El precio y el impuesto siempre salen del artículo; el vendedor solo puede aplicar un descuento.
      *
-     * @return array{unit_price: string, discount: string}
+     * @return array{unit_price: string, discount: string, tax_rate: string}
      */
     protected function newLine(Product $product): array
     {
-        return ['unit_price' => $product->price, 'discount' => ''];
+        return ['unit_price' => $product->price, 'discount' => '', 'tax_rate' => $product->effectiveTaxRate()];
     }
 
     private function refreshPrices(): void
@@ -132,7 +133,12 @@ new #[Title('Nueva venta')] class extends Component {
         unset($this->products, $this->totals);
 
         foreach ($this->items as $index => $item) {
-            $this->items[$index]['unit_price'] = $this->products->get($item['product_id'])->price ?? $item['unit_price'];
+            $product = $this->products->get($item['product_id']);
+
+            if ($product !== null) {
+                $this->items[$index]['unit_price'] = $product->price;
+                $this->items[$index]['tax_rate'] = $product->effectiveTaxRate();
+            }
         }
     }
 }; ?>
@@ -141,7 +147,7 @@ new #[Title('Nueva venta')] class extends Component {
     <x-page-header title="Nueva venta" subtitle="Al guardarla, las unidades salen del stock" />
 
     <form wire:submit="save" class="space-y-6">
-        <div class="grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid items-start gap-6 sm:grid-cols-2 xl:grid-cols-4">
             <flux:select wire:model="customer_id" label="Cliente">
                 <flux:select.option value="">Cliente general</flux:select.option>
                 @foreach ($this->customers as $customer)
@@ -153,6 +159,12 @@ new #[Title('Nueva venta')] class extends Component {
                     <flux:select.option :value="$key">{{ $label }}</flux:select.option>
                 @endforeach
             </flux:select>
+            <flux:select wire:model="payment_method" label="Forma de pago" required>
+                @foreach (Fiscal::paymentMethods() as $key => $label)
+                    <flux:select.option :value="$key">{{ $label }}</flux:select.option>
+                @endforeach
+            </flux:select>
+            <flux:input wire:model="payment_detail" label="Referencia del pago" placeholder="Opcional, salvo con «Otro»" maxlength="100" autocomplete="off" />
         </div>
 
         <flux:separator />
@@ -168,7 +180,7 @@ new #[Title('Nueva venta')] class extends Component {
                 <flux:table.column align="end">Precio</flux:table.column>
                 <flux:table.column>Descuento</flux:table.column>
                 <flux:table.column align="end">Importe</flux:table.column>
-                <flux:table.column align="end"><span class="sr-only">Quitar</span></flux:table.column>
+                <flux:table.column align="end" aria-label="Quitar" />
             </flux:table.columns>
             <flux:table.rows>
                 @forelse ($items as $index => $item)
@@ -190,6 +202,7 @@ new #[Title('Nueva venta')] class extends Component {
                         </flux:table.cell>
                         <flux:table.cell align="end">
                             {{ Money::format($this->amount($item['unit_price'])) }}
+                            <div class="text-xs text-zinc-500 dark:text-zinc-400">+ {{ Money::rate($this->amount($item['tax_rate'])) }} %</div>
                             <flux:error :name="'items.'.$index.'.unit_price'" class="whitespace-normal" />
                         </flux:table.cell>
                         <flux:table.cell>
@@ -209,7 +222,7 @@ new #[Title('Nueva venta')] class extends Component {
             </flux:table.rows>
         </flux:table>
 
-        <x-totals :subtotal="$this->totals['subtotal']" :tax-rate="$tax_rate" :tax="$this->totals['tax']" :total="$this->totals['total']" />
+        <x-totals :subtotal="$this->totals['subtotal']" :taxes="$this->totals['taxes']" :total="$this->totals['total']" />
 
         <div class="flex justify-end gap-2">
             <flux:button variant="ghost" :href="route('sales.index')" wire:navigate>Cancelar</flux:button>

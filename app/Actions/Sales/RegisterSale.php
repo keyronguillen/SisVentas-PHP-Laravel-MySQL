@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Support\Money;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,9 +16,10 @@ class RegisterSale
      * Guarda la venta y descuenta sus unidades del stock, todo o nada.
      *
      * "unit_price" es el precio que vio el vendedor: si ya cambió, la venta se rechaza.
+     * Lo mismo pasa con "tax_rate", el impuesto de esa línea.
      *
-     * @param  array{customer_id: int|null, receipt_type: string}  $data
-     * @param  non-empty-list<array{product_id: int, quantity: int, unit_price: numeric-string, discount: numeric-string}>  $items
+     * @param  array{customer_id: int|null, receipt_type: string, payment_method: string, payment_detail: string|null}  $data
+     * @param  non-empty-list<array{product_id: int, quantity: int, unit_price: numeric-string, discount: numeric-string, tax_rate: numeric-string}>  $items
      */
     public function handle(User $user, array $data, array $items): Sale
     {
@@ -41,35 +43,53 @@ class RegisterSale
                 throw ValidationException::withMessages($errors);
             }
 
-            /** @var numeric-string $taxRate */
-            $taxRate = (string) config('sisventas.tax_rate');
+            $lines = [];
 
-            $sale = new Sale([
-                ...$data,
-                'tax_rate' => $taxRate,
-                ...Money::totals(
-                    array_map(fn (array $item): array => [
-                        'quantity' => $item['quantity'],
-                        'price' => $item['unit_price'],
-                        'discount' => $item['discount'],
-                    ], $items),
-                    $taxRate,
-                ),
-            ]);
+            foreach ($items as $item) {
+                $base = Money::line($item['quantity'], $item['unit_price'], $item['discount']);
+                $lines[] = [
+                    ...$item,
+                    'base' => $base,
+                    'tax' => Money::tax($base, $item['tax_rate']),
+                    'tax_code' => $products->get($item['product_id'])?->effectiveTaxCode(),
+                ];
+            }
+
+            $sale = new Sale([...$data, ...Arr::except(Money::sum($lines), 'taxes')]);
             $sale->user()->associate($user);
-            $sale->save();
-            $sale->items()->createMany($items);
 
             foreach ($items as $item) {
                 Product::query()->whereKey($item['product_id'])->decrement('stock', $item['quantity']);
             }
+
+            // El número va al final: mientras está bloqueado, otras ventas de la misma caja esperan.
+            $sale->fill($this->nextNumber($data['receipt_type']))->save();
+            $sale->items()->createMany(array_map(fn (array $line): array => Arr::except($line, 'base'), $lines));
 
             return $sale;
         }, attempts: 3);
     }
 
     /**
-     * @param  array{product_id: int, quantity: int, unit_price: numeric-string, discount: numeric-string}  $item
+     * Siguiente número de ese comprobante en esta caja. Si la venta falla, no se gasta.
+     *
+     * @return array{branch: int, terminal: int, number: int}
+     */
+    private function nextNumber(string $receiptType): array
+    {
+        $place = ['branch' => (int) config('sisventas.branch'), 'terminal' => (int) config('sisventas.terminal')];
+        $sequence = DB::table('receipt_sequences')->where(['receipt_type' => $receiptType, ...$place]);
+
+        // Sumar antes de leer bloquea la fila: dos ventas a la vez nunca reciben el mismo número.
+        if ($sequence->clone()->increment('last_number') === 0) {
+            DB::table('receipt_sequences')->insert(['receipt_type' => $receiptType, ...$place, 'last_number' => 1]);
+        }
+
+        return [...$place, 'number' => (int) $sequence->value('last_number')];
+    }
+
+    /**
+     * @param  array{product_id: int, quantity: int, unit_price: numeric-string, discount: numeric-string, tax_rate: numeric-string}  $item
      * @return array<string, string>
      */
     private function check(int $index, array $item, ?Product $product): array
@@ -87,6 +107,10 @@ class RegisterSale
 
         if (bccomp($price, $item['unit_price'], 2) !== 0) {
             return ["items.{$index}.unit_price" => 'El precio cambió. Revisa el nuevo total y vuelve a registrar.'];
+        }
+
+        if (bccomp($product->effectiveTaxRate(), $item['tax_rate'], 2) !== 0) {
+            return ["items.{$index}.unit_price" => 'El impuesto cambió. Revisa el nuevo total y vuelve a registrar.'];
         }
 
         if (bccomp($item['discount'], Money::line($item['quantity'], $price), 2) > 0) {

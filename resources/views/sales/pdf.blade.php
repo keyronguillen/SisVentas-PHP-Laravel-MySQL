@@ -28,10 +28,13 @@
             <tr>
                 <td>
                     <h1>{{ config('sisventas.business_name') }}</h1>
-                    <p class="muted">{{ $sale->receiptLabel() }}</p>
+                    @foreach (App\Support\BusinessSettings::issuerLines() as $line)
+                        <p class="muted">{{ $line }}</p>
+                    @endforeach
                 </td>
                 <td class="end">
-                    <p><strong>Venta n.º {{ $sale->id }}</strong></p>
+                    <p><strong>{{ $sale->receiptLabel() }}</strong></p>
+                    <p>Venta n.º {{ $sale->id }}</p>
                     <p>{{ $sale->created_at->timezone(config('sisventas.timezone'))->format('d/m/Y H:i') }}</p>
                 </td>
             </tr>
@@ -54,12 +57,21 @@
                     <p class="muted">Atendió</p>
                     <p>{{ $sale->user->name }}</p>
                 </td>
+                @if ($sale->payment_method !== null)
+                    <td>
+                        <p class="muted">Forma de pago</p>
+                        <p>{{ $sale->paymentLabel() }}</p>
+                        @if ($sale->payment_detail !== null)
+                            <p>{{ $sale->payment_detail }}</p>
+                        @endif
+                    </td>
+                @endif
             </tr>
         </table>
 
         <table class="items">
             <thead>
-                <tr><th>Código</th><th>Artículo</th><th class="end">Cant.</th><th class="end">Precio</th><th class="end">Desc.</th><th class="end">Importe</th></tr>
+                <tr><th>Código</th><th>Artículo</th><th class="end">Cant.</th><th class="end">Precio</th><th class="end">Desc.</th><th class="end">Imp.</th><th class="end">Importe</th></tr>
             </thead>
             <tbody>
                 @foreach ($sale->items as $item)
@@ -69,6 +81,7 @@
                         <td class="end">{{ $item->quantity }}</td>
                         <td class="end">{{ Money::format($item->unit_price) }}</td>
                         <td class="end">{{ Money::format($item->discount) }}</td>
+                        <td class="end">{{ Money::rate($item->tax_rate) }} %</td>
                         <td class="end">{{ Money::format($item->total()) }}</td>
                     </tr>
                 @endforeach
@@ -77,7 +90,9 @@
 
         <table class="totals">
             <tr><td>Subtotal</td><td class="end">{{ Money::format($sale->subtotal) }}</td></tr>
-            <tr><td>Impuesto ({{ Money::rate($sale->tax_rate) }} %)</td><td class="end">{{ Money::format($sale->tax) }}</td></tr>
+            @foreach ($sale->taxes() as $tax)
+                <tr><td>Impuesto ({{ Money::rate($tax['rate']) }} %)</td><td class="end">{{ Money::format($tax['tax']) }}</td></tr>
+            @endforeach
             <tr class="grand"><td>Total</td><td class="end">{{ Money::format($sale->total) }}</td></tr>
         </table>
 

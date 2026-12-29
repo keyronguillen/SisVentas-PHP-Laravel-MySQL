@@ -48,8 +48,8 @@ quién hizo cada operación.
 
 ## Adaptarlo a tu país
 
-El administrador cambia en la pantalla **Ajustes** el nombre del negocio, la moneda, el impuesto, la
-zona horaria, el papel de los PDF y el aviso de reposición. Los valores `SISVENTAS_*` de `.env` solo
+El administrador cambia en la pantalla **Ajustes** el nombre del negocio, la moneda, el impuesto general,
+la zona horaria, el papel de los PDF, el aviso de reposición y los datos fiscales. Los valores `SISVENTAS_*` de `.env` solo
 se usan hasta que guarda esa pantalla por primera vez.
 
 Lo demás se define en `config/sisventas.php`:
@@ -57,6 +57,16 @@ Lo demás se define en `config/sisventas.php`:
 - **Monedas disponibles:** `currencies`.
 - **Comprobantes:** `receipt_types`.
 - **Documentos de clientes y proveedores:** `document_types`.
+- **Formas de pago y unidades:** `payment_methods` y `units`.
+
+### Datos fiscales
+
+Al elegir **Costa Rica** en Ajustes, el sistema usa sus tipos de cédula, tarifas del IVA, SINPE Móvil y
+el código CABYS de cada artículo, y valida sus formatos. Otro país se añade en `config/fiscal.php`.
+
+Cada artículo puede tener su propio impuesto; si no, usa el general. Los comprobantes se numeran por
+tipo, sucursal y caja (`001-00001-0000000001`). Esa numeración es interna: **todavía no se emiten
+facturas electrónicas** ni se envía nada a Hacienda.
 
 ## Uso diario
 
@@ -129,4 +139,5 @@ También `vite-plus`, que debe subir a la vez que el alias `vite` de `package.js
 - [x] 4. Ventas
 - [x] 5. Panel, código de barras, PDF, moneda e impuestos
 - [x] 6. GitHub Actions, DevSecOps y copias de seguridad
-- [ ] 7. Kubernetes (opcional)
+- [ ] 7. Facturación: datos fiscales (hecho), documentos y notas de crédito, factura electrónica de Costa Rica
+- [ ] 8. Kubernetes (opcional)

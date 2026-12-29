@@ -24,7 +24,43 @@ class Money
     }
 
     /**
-     * Suma las líneas y añade el impuesto, redondeado al céntimo.
+     * Impuesto de un importe, redondeado al céntimo.
+     *
+     * @param  numeric-string  $base
+     * @param  numeric-string  $rate
+     * @return numeric-string
+     */
+    public static function tax(string $base, string $rate): string
+    {
+        // Sumar medio céntimo y truncar redondea hacia arriba desde 0,005.
+        return bcadd(bcdiv(bcmul($base, $rate, 4), '100', 6), '0.005', 2);
+    }
+
+    /**
+     * Suma líneas que ya llevan su propio impuesto redondeado.
+     *
+     * @param  iterable<array{base: numeric-string, tax_rate: numeric-string, tax: numeric-string}>  $lines
+     * @return array{subtotal: numeric-string, tax: numeric-string, total: numeric-string, taxes: list<array{rate: numeric-string, tax: numeric-string}>}
+     */
+    public static function sum(iterable $lines): array
+    {
+        $subtotal = $tax = '0.00';
+        $taxes = [];
+
+        foreach ($lines as $line) {
+            $subtotal = bcadd($subtotal, $line['base'], 2);
+            $tax = bcadd($tax, $line['tax'], 2);
+            $rate = bcadd($line['tax_rate'], '0', 2);
+            $taxes["r{$rate}"] = ['rate' => $rate, 'tax' => bcadd($taxes["r{$rate}"]['tax'] ?? '0', $line['tax'], 2)];
+        }
+
+        usort($taxes, fn (array $a, array $b): int => bccomp($b['rate'], $a['rate'], 2));
+
+        return ['subtotal' => $subtotal, 'tax' => $tax, 'total' => bcadd($subtotal, $tax, 2), 'taxes' => $taxes];
+    }
+
+    /**
+     * Suma las líneas y añade un mismo impuesto a todas, redondeado al céntimo.
      *
      * @param  iterable<array{quantity: int, price: numeric-string, discount?: numeric-string}>  $lines
      * @param  numeric-string  $taxRate  Porcentaje, por ejemplo "13" o "18.5".
@@ -38,8 +74,7 @@ class Money
             $subtotal = bcadd($subtotal, self::line($line['quantity'], $line['price'], $line['discount'] ?? '0'), 2);
         }
 
-        // Sumar medio céntimo y truncar redondea hacia arriba desde 0,005.
-        $tax = bcadd(bcdiv(bcmul($subtotal, $taxRate, 4), '100', 6), '0.005', 2);
+        $tax = self::tax($subtotal, $taxRate);
 
         return ['subtotal' => $subtotal, 'tax' => $tax, 'total' => bcadd($subtotal, $tax, 2)];
     }

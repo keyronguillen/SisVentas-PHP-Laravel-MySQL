@@ -111,6 +111,15 @@ class DeleteDemoData
      */
     private function restartNumbering(): void
     {
+        DB::transaction(function (): void {
+            DB::table('receipt_sequences')->delete();
+            DB::table('receipt_sequences')->insertUsing(
+                ['receipt_type', 'branch', 'terminal', 'last_number'],
+                DB::table('sales')->whereNotNull('number')->groupBy('receipt_type', 'branch', 'terminal')
+                    ->select(['receipt_type', 'branch', 'terminal', DB::raw('max(number)')]),
+            );
+        });
+
         if (DB::getDriverName() !== 'mysql') {
             return;
         }

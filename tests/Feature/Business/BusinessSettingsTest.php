@@ -61,12 +61,12 @@ class BusinessSettingsTest extends TestCase
 
         $this->assertSame(
             ['Pulpería Ñandú', 'CRC', '13', 'America/Costa_Rica', 'a4', '7'],
-            array_map(fn (string $name) => config("sisventas.{$name}"), BusinessSettings::NAMES),
+            array_map(fn (string $name) => config("sisventas.{$name}"), array_slice(BusinessSettings::NAMES, 0, 6)),
         );
 
         Livewire::test('pages::sales.create')->call('addProduct', $this->soldProduct()->id)->call('save')->assertHasNoErrors();
         $sale = Sale::sole();
-        $this->assertSame(['13.00', '113.00'], [$sale->tax_rate, $sale->total]);
+        $this->assertSame(['13.00', '113.00'], [$sale->items->sole()->tax_rate, $sale->total]);
         $this->get(route('sales.receipt', $sale))->assertSee('Pulpería Ñandú')->assertSee('CRC');
     }
 
@@ -97,7 +97,7 @@ class BusinessSettingsTest extends TestCase
         $form = Livewire::test('pages::sales.create')->call('addProduct', $this->soldProduct()->id);
         config(['sisventas.tax_rate' => '13']);
 
-        $form->call('save')->assertHasErrors('items')->assertSet('tax_rate', '13');
+        $form->call('save')->assertHasErrors('items.0.unit_price')->assertSet('items.0.tax_rate', '13');
         $this->assertSame(0, Sale::count());
 
         $form->call('save')->assertHasNoErrors();

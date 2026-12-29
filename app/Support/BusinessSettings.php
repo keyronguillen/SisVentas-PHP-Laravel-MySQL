@@ -12,7 +12,11 @@ use Illuminate\Support\Facades\Schema;
  */
 class BusinessSettings
 {
-    public const NAMES = ['business_name', 'currency', 'tax_rate', 'timezone', 'paper', 'low_stock'];
+    public const NAMES = [
+        'business_name', 'currency', 'tax_rate', 'timezone', 'paper', 'low_stock',
+        'country', 'legal_name', 'document_type', 'document_number', 'economic_activity',
+        'postal_code', 'address', 'phone', 'email', 'branch', 'terminal',
+    ];
 
     public static function apply(): void
     {
@@ -31,6 +35,23 @@ class BusinessSettings
             'name',
         );
         self::apply();
+    }
+
+    /**
+     * Datos del emisor para el encabezado de los comprobantes; solo los que estén rellenos.
+     *
+     * @return list<string>
+     */
+    public static function issuerLines(): array
+    {
+        $document = config()->string('sisventas.document_number');
+
+        return array_values(array_filter([
+            config()->string('sisventas.legal_name'),
+            $document === '' ? '' : Fiscal::label('document_types', config()->string('sisventas.document_type')).' '.$document,
+            config()->string('sisventas.address'),
+            implode(' · ', array_filter([config()->string('sisventas.phone'), config()->string('sisventas.email')])),
+        ]));
     }
 
     /**

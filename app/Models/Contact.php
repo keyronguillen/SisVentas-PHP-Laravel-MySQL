@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Fiscal;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -32,10 +33,7 @@ abstract class Contact extends Model
             return '—';
         }
 
-        /** @var array<string, string> $types */
-        $types = config('sisventas.document_types');
-
-        return ($types[$this->document_type] ?? $this->document_type).' '.$this->document_number;
+        return Fiscal::label('document_types', (string) $this->document_type).' '.$this->document_number;
     }
 
     /**

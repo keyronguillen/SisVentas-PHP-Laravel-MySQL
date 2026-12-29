@@ -24,13 +24,18 @@ new #[Title('Ventas')] class extends Component {
     public function sales(): LengthAwarePaginator
     {
         $term = trim($this->search);
+        // También el número del comprobante, por ejemplo 001-00001-0000000012.
+        $receipt = preg_match('/^(\d{1,3})-(\d{1,5})-(\d{1,10})$/', $term, $parts) === 1
+            ? ['branch' => (int) $parts[1], 'terminal' => (int) $parts[2], 'number' => (int) $parts[3]]
+            : null;
 
         return Sale::query()
             ->with('customer')
             ->when($term !== '', fn ($query) => $query->where(
                 fn ($query) => $query
                     ->whereRelation('customer', 'name', 'like', $this->searchPattern())
-                    ->when(ctype_digit($term), fn ($query) => $query->orWhere('id', $term)),
+                    ->when(ctype_digit($term), fn ($query) => $query->orWhere('id', $term))
+                    ->when($receipt, fn ($query, array $receipt) => $query->orWhere(fn ($query) => $query->where($receipt))),
             ))
             ->orderByDesc('id')
             ->paginate(10);

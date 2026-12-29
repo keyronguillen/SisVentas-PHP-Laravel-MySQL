@@ -5,6 +5,7 @@ use App\Enums\Permission;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductPhoto;
+use App\Support\Fiscal;
 use App\Support\Money;
 use App\Support\Photo;
 use Flux\Flux;
@@ -35,6 +36,11 @@ new #[Title('Artículos')] class extends Component {
     public string $name = '';
     public string $description = '';
     public string $price = '';
+    public string $unit = 'unit';
+    public string $fiscal_code = '';
+
+    /** Código de tarifa si el país tiene lista, y si no, porcentaje. Vacío es el impuesto general. */
+    public string $tax = '';
 
     /** Foto recién elegida, todavía sin guardar. */
     public ?TemporaryUploadedFile $photo = null;
@@ -94,6 +100,14 @@ new #[Title('Artículos')] class extends Component {
         $this->name = $product->name;
         $this->description = $product->description ?? '';
         $this->price = $product->price;
+        $this->unit = $product->unit;
+        $this->fiscal_code = $product->fiscal_code ?? '';
+        $this->tax = match (true) {
+            $product->tax_rate === null => '',
+            // Con un porcentaje que no corresponde a una sola tarifa, hay que elegirla.
+            Fiscal::taxes() !== [] => $product->effectiveTaxCode() ?? '?',
+            default => $product->tax_rate,
+        };
         $this->currentPhoto = $product->photo?->url() ?? '';
 
         Flux::modal('product-form')->show();
@@ -101,7 +115,7 @@ new #[Title('Artículos')] class extends Component {
 
     public function save(): void
     {
-        $this->trimFields('code', 'name', 'description', 'price');
+        $this->trimFields('code', 'name', 'description', 'price', 'fiscal_code', 'tax');
 
         $product = $this->productId === null ? new Product : Product::findOrFail($this->productId);
 
@@ -114,10 +128,16 @@ new #[Title('Artículos')] class extends Component {
             'name' => ['required', 'string', 'max:100'],
             'description' => ['string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'unit' => ['required', Rule::in(array_keys(config('sisventas.units')))],
+            'fiscal_code' => ['string', 'max:20', Fiscal::fiscalCodeRule()],
+            'tax' => ['nullable', ...(Fiscal::taxes() === [] ? ['numeric', 'decimal:0,2', 'between:0,100'] : [Rule::in(array_keys(Fiscal::taxes()))])],
             'photo' => ['nullable', 'file', 'mimes:jpg,png,webp', 'max:2048', 'dimensions:max_width=2000,max_height=2000'],
         ], ['code.ascii' => 'El código no puede llevar acentos ni eñes: los lectores no los admiten.']);
 
-        unset($validated['photo']);
+        unset($validated['photo'], $validated['tax']);
+        $validated['fiscal_code'] = $this->fiscal_code ?: null;
+        $validated['tax_code'] = $this->tax !== '' && Fiscal::taxes() !== [] ? $this->tax : null;
+        $validated['tax_rate'] = $this->tax === '' ? null : (Fiscal::taxes()[$this->tax][1] ?? $this->tax);
         $photo = $this->photo === null ? null : (Photo::toWebp($this->photo->get())
             ?? throw ValidationException::withMessages(['photo' => 'No se puede leer esa imagen. Prueba con otra.']));
 
@@ -148,7 +168,7 @@ new #[Title('Artículos')] class extends Component {
 
     private function resetForm(): void
     {
-        $this->reset('productId', 'category_id', 'code', 'name', 'description', 'price', 'photo', 'removePhoto', 'currentPhoto');
+        $this->reset('productId', 'category_id', 'code', 'name', 'description', 'price', 'unit', 'fiscal_code', 'tax', 'photo', 'removePhoto', 'currentPhoto');
         $this->resetValidation();
     }
 }; ?>
@@ -231,6 +251,27 @@ new #[Title('Artículos')] class extends Component {
                 @endforeach
             </flux:select>
             <flux:input wire:model="price" :label="'Precio de venta ('.config('sisventas.currency').')'" type="number" min="0" step="0.01" required />
+            <div class="grid gap-6 sm:grid-cols-2">
+                @if (Fiscal::taxes() === [])
+                    <flux:input wire:model="tax" label="Impuesto (%)" type="number" min="0" max="100" step="0.01" :placeholder="'General: '.Money::rate(config('sisventas.tax_rate'))" />
+                @else
+                    <flux:select wire:model="tax" label="Impuesto">
+                        <flux:select.option value="">General de Ajustes ({{ Money::rate(config('sisventas.tax_rate')) }} %)</flux:select.option>
+                        @if ($tax === '?')
+                            <flux:select.option value="?">Elige la tarifa</flux:select.option>
+                        @endif
+                        @foreach (Fiscal::taxes() as $key => [$label])
+                            <flux:select.option :value="$key">{{ $label }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                @endif
+                <flux:select wire:model="unit" label="Unidad de medida" required>
+                    @foreach (config('sisventas.units') as $key => $label)
+                        <flux:select.option :value="$key">{{ $label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+            <flux:input wire:model="fiscal_code" :label="Fiscal::fiscalCodeLabel()" description="Opcional por ahora. Lo pide la factura electrónica de cada país." maxlength="20" autocomplete="off" />
             <x-photo-field />
             <flux:textarea wire:model="description" label="Descripción" maxlength="500" rows="3" />
             <x-form-buttons x-bind:disabled="busy" />

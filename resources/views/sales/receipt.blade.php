@@ -13,7 +13,11 @@
         <main class="mx-auto w-full max-w-[72mm] space-y-3 text-xs">
             <header class="text-center">
                 <h1 class="text-base font-semibold">{{ config('sisventas.business_name') }}</h1>
-                <p>{{ $sale->receiptLabel() }} · Venta n.º {{ $sale->id }}</p>
+                @foreach (App\Support\BusinessSettings::issuerLines() as $line)
+                    <p>{{ $line }}</p>
+                @endforeach
+                <p class="mt-2">{{ $sale->receiptLabel() }}</p>
+                <p>Venta n.º {{ $sale->id }}</p>
                 <p>{{ $sale->created_at->timezone(config('sisventas.timezone'))->format('d/m/Y H:i') }}</p>
             </header>
 
@@ -27,6 +31,9 @@
                     <p>{{ $sale->customer->documentLabel() }}</p>
                 @endif
                 <p>Atendió: {{ $sale->user->name }}</p>
+                @if ($sale->payment_method !== null)
+                    <p>Pago: {{ $sale->paymentLabel() }}{{ $sale->payment_detail === null ? '' : ' ('.$sale->payment_detail.')' }}</p>
+                @endif
             </div>
 
             <table class="w-full border-y border-dashed border-black tabular-nums">
@@ -48,7 +55,7 @@
                 </tbody>
             </table>
 
-            <x-totals :subtotal="$sale->subtotal" :tax-rate="$sale->tax_rate" :tax="$sale->tax" :total="$sale->total" />
+            <x-totals :subtotal="$sale->subtotal" :taxes="$sale->taxes()" :total="$sale->total" />
 
             <p class="text-center">Comprobante interno, sin validez fiscal.</p>
 

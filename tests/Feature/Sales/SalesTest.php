@@ -52,8 +52,8 @@ class SalesTest extends TestCase
 
     private function sale(Product $product, int $quantity = 1): Sale
     {
-        return app(RegisterSale::class)->handle($this->seller, ['customer_id' => null, 'receipt_type' => 'ticket'], [
-            ['product_id' => $product->id, 'quantity' => $quantity, 'unit_price' => '2.50', 'discount' => '0'],
+        return app(RegisterSale::class)->handle($this->seller, ['customer_id' => null, 'receipt_type' => 'ticket', 'payment_method' => 'cash', 'payment_detail' => null], [
+            ['product_id' => $product->id, 'quantity' => $quantity, 'unit_price' => '2.50', 'discount' => '0', 'tax_rate' => $product->effectiveTaxRate()],
         ]);
     }
 
@@ -74,7 +74,8 @@ class SalesTest extends TestCase
 
         $sale = Sale::sole();
         // 23,50 - 1,50 + 0,30 = 22,30; 13 % = 2,899.
-        $this->assertSame(['22.30', '2.90', '25.20', '13.00'], [$sale->subtotal, $sale->tax, $sale->total, $sale->tax_rate]);
+        $this->assertSame(['22.30', '2.90', '25.20'], [$sale->subtotal, $sale->tax, $sale->total]);
+        $this->assertSame([['rate' => '13.00', 'tax' => '2.90']], $sale->taxes());
         $this->assertTrue($sale->customer?->is($customer));
         $this->assertTrue($sale->user->is($this->seller));
         $this->assertSame([0, 0], [$coffee->refresh()->stock, $soap->refresh()->stock]);
@@ -150,6 +151,8 @@ class SalesTest extends TestCase
     #[TestWith(['items.0.product_id', 999999])]
     #[TestWith(['customer_id', '999999'])]
     #[TestWith(['receipt_type', 'inventado'])]
+    #[TestWith(['payment_method', 'sinpe'])]
+    #[TestWith(['payment_method', ''])]
     public function test_invalid_values_are_rejected(string $field, mixed $value): void
     {
         $this->form($this->product())->set($field, $value)->call('save')->assertHasErrors($field);

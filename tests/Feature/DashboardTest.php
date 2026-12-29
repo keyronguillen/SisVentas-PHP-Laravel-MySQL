@@ -29,7 +29,7 @@ class DashboardTest extends TestCase
     private function sale(string $createdAt, string $total, ?Product $product = null, int $quantity = 1, bool $cancelled = false): Sale
     {
         $sale = Sale::create([
-            'user_id' => User::factory()->create()->id, 'receipt_type' => 'ticket', 'tax_rate' => '0',
+            'user_id' => User::factory()->create()->id, 'receipt_type' => 'ticket',
             'subtotal' => $total, 'tax' => '0', 'total' => $total, 'created_at' => $createdAt,
             'cancelled_at' => $cancelled ? now() : null,
         ]);

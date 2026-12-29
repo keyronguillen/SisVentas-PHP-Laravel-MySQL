@@ -159,7 +159,7 @@ new #[Title('Nueva compra')] class extends Component {
                 <flux:table.column>Cantidad</flux:table.column>
                 <flux:table.column>Costo unitario</flux:table.column>
                 <flux:table.column align="end">Importe</flux:table.column>
-                <flux:table.column align="end"><span class="sr-only">Quitar</span></flux:table.column>
+                <flux:table.column align="end" aria-label="Quitar" />
             </flux:table.columns>
             <flux:table.rows>
                 @forelse ($items as $index => $item)
@@ -196,7 +196,7 @@ new #[Title('Nueva compra')] class extends Component {
             </flux:table.rows>
         </flux:table>
 
-        <x-totals :subtotal="$this->totals['subtotal']" :tax-rate="$tax_rate" :tax="$this->totals['tax']" :total="$this->totals['total']" />
+        <x-totals :subtotal="$this->totals['subtotal']" :taxes="[['rate' => $tax_rate, 'tax' => $this->totals['tax']]]" :total="$this->totals['total']" />
 
         <div class="flex justify-end gap-2">
             <flux:button variant="ghost" :href="route('purchases.index')" wire:navigate>Cancelar</flux:button>

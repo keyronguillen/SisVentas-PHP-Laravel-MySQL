@@ -3,6 +3,7 @@
 use App\Concerns\SearchesRecords;
 use App\Enums\ContactType;
 use App\Models\Contact;
+use App\Support\Fiscal;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
@@ -26,6 +27,7 @@ new class extends Component {
     public string $phone = '';
     public string $email = '';
     public string $address = '';
+    public string $economic_activity = '';
 
     public function mount(string $contactType): void
     {
@@ -78,21 +80,28 @@ new class extends Component {
         $this->trimFields(...$this->fields());
         $this->email = Str::lower($this->email);
 
+        $this->document_number = Fiscal::cleanDocument($this->document_number);
+
         $model = $this->type->model();
+        $contact = $this->contactId === null ? new $model : $model::findOrFail($this->contactId);
+        // Un documento guardado antes de elegir el país no impide corregir otros datos.
+        $sameDocument = $contact->document_type === $this->document_type && $contact->document_number !== null
+            && Fiscal::cleanDocument($contact->document_number) === $this->document_number;
 
         $this->validate([
             'name' => ['required', 'string', 'max:100'],
-            'document_type' => ['required_with:document_number', Rule::in(array_keys(config('sisventas.document_types')))],
+            'document_type' => ['required_with:document_number', Rule::in([...array_keys(Fiscal::documentTypes()), ...($sameDocument ? [$this->document_type] : [])])],
             'document_number' => [
                 'required_with:document_type', 'string', 'max:30',
                 Rule::unique($model)->where('document_type', $this->document_type)->ignore($this->contactId),
+                ...($sameDocument ? [] : [Fiscal::documentRule($this->document_type)]),
             ],
             'phone' => ['string', 'max:30'],
             'email' => ['email', 'max:255'],
             'address' => ['string', 'max:255'],
+            'economic_activity' => ['string', 'max:10', Fiscal::rule('economic_activity')],
         ]);
 
-        $contact = $this->contactId === null ? new $model : $model::findOrFail($this->contactId);
         $contact->fill(array_map(fn (string $value) => $value === '' ? null : $value, $this->only($this->fields())))->save();
 
         Flux::modal('contact-form')->close();
@@ -119,7 +128,7 @@ new class extends Component {
      */
     private function fields(): array
     {
-        return ['name', 'document_type', 'document_number', 'phone', 'email', 'address'];
+        return ['name', 'document_type', 'document_number', 'phone', 'email', 'address', ...($this->type === ContactType::Customer ? ['economic_activity'] : [])];
     }
 
     private function resetForm(): void
@@ -175,15 +184,21 @@ new class extends Component {
             <div class="grid gap-6 sm:grid-cols-2">
                 <flux:select wire:model="document_type" label="Tipo de documento">
                     <flux:select.option value="">Sin documento</flux:select.option>
-                    @foreach (config('sisventas.document_types') as $key => $label)
+                    @foreach (Fiscal::documentTypes() as $key => $label)
                         <flux:select.option :value="$key">{{ $label }}</flux:select.option>
                     @endforeach
+                    @if ($document_type !== '' && ! isset(Fiscal::documentTypes()[$document_type]))
+                        <flux:select.option :value="$document_type">{{ Fiscal::label('document_types', $document_type) }}</flux:select.option>
+                    @endif
                 </flux:select>
                 <flux:input wire:model="document_number" label="Número de documento" maxlength="30" autocomplete="off" />
                 <flux:input wire:model="phone" label="Teléfono" type="tel" maxlength="30" autocomplete="off" />
                 <flux:input wire:model="email" label="Correo electrónico" type="email" autocomplete="off" />
             </div>
             <flux:input wire:model="address" label="Dirección" maxlength="255" autocomplete="off" />
+            @if ($type === ContactType::Customer)
+                <flux:input wire:model="economic_activity" label="Código de actividad económica" description="Opcional. Lo piden los clientes que usan la factura como gasto." maxlength="10" autocomplete="off" />
+            @endif
             <x-form-buttons />
         </form>
     </flux:modal>

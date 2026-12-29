@@ -91,5 +91,5 @@ new #[Title('Detalle de compra')] class extends Component {
         </flux:table.rows>
     </flux:table>
 
-    <x-totals :subtotal="$purchase->subtotal" :tax-rate="$purchase->tax_rate" :tax="$purchase->tax" :total="$purchase->total" />
+    <x-totals :subtotal="$purchase->subtotal" :taxes="[['rate' => $purchase->tax_rate, 'tax' => $purchase->tax]]" :total="$purchase->total" />
 </section>

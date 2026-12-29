@@ -29,8 +29,8 @@ class DemoDataTest extends TestCase
 
     private function sell(?Customer $customer, Product ...$products): Sale
     {
-        return app(RegisterSale::class)->handle($this->admin, ['customer_id' => $customer?->id, 'receipt_type' => 'ticket'], array_values(array_map(
-            fn (Product $product): array => ['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price, 'discount' => '0'],
+        return app(RegisterSale::class)->handle($this->admin, ['customer_id' => $customer?->id, 'receipt_type' => 'ticket', 'payment_method' => 'cash', 'payment_detail' => null], array_values(array_map(
+            fn (Product $product): array => ['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price, 'discount' => '0', 'tax_rate' => $product->effectiveTaxRate()],
             $products,
         )));
     }
@@ -67,6 +67,7 @@ class DemoDataTest extends TestCase
 
         $this->assertSame([0, 0, 0, 0], [Sale::count(), Purchase::count(), Product::count(), Supplier::count()]);
         $this->assertSame(0, DB::table('demo_records')->count() + DB::table('sale_items')->count() + DB::table('purchase_items')->count());
+        $this->assertSame(0, DB::table('receipt_sequences')->count());
         $this->assertTrue(Customer::sole()->is($customer));
         $this->assertTrue(Category::sole()->is($category));
         $this->artisan('demo:borrar')->expectsOutput('No hay datos de ejemplo.')->assertSuccessful();

@@ -85,7 +85,7 @@ new #[Title('Etiquetas')] class extends Component {
      */
     public function finalPrice(Product $product): string
     {
-        return Money::format(Money::totals([['quantity' => 1, 'price' => $product->price]], (string) config('sisventas.tax_rate'))['total']);
+        return Money::format(Money::totals([['quantity' => 1, 'price' => $product->price]], $product->effectiveTaxRate())['total']);
     }
 
     /**
@@ -121,7 +121,7 @@ new #[Title('Etiquetas')] class extends Component {
                 <flux:table.column>Artículo</flux:table.column>
                 <flux:table.column align="end">Precio final</flux:table.column>
                 <flux:table.column>Etiquetas</flux:table.column>
-                <flux:table.column align="end"><span class="sr-only">Quitar</span></flux:table.column>
+                <flux:table.column align="end" aria-label="Quitar" />
             </flux:table.columns>
             <flux:table.rows>
                 @forelse ($items as $index => $item)

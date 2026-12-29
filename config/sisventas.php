@@ -31,13 +31,30 @@ return [
     |
     */
 
+    // País con reglas fiscales propias en config/fiscal.php, o vacío.
+    'country' => env('SISVENTAS_COUNTRY', ''),
+
+    // Datos del negocio como emisor. Se rellenan en la pantalla Ajustes.
+    'legal_name' => '',
+    'document_type' => '',
+    'document_number' => '',
+    'economic_activity' => '',
+    'postal_code' => '',
+    'address' => '',
+    'phone' => '',
+    'email' => '',
+
+    // Sucursal y caja con las que se numeran los comprobantes.
+    'branch' => '1',
+    'terminal' => '1',
+
     // Nombre que aparece en los comprobantes.
     'business_name' => env('SISVENTAS_BUSINESS_NAME', env('APP_NAME', 'SisVentas')),
 
     // Zona horaria para mostrar fechas. La base de datos siempre guarda UTC.
     'timezone' => env('SISVENTAS_TIMEZONE', 'UTC'),
 
-    // Porcentaje de impuesto. Fijo en las ventas; en cada compra se puede cambiar.
+    // Impuesto general. Cada artículo puede tener otro; en cada compra se puede cambiar.
     'tax_rate' => env('SISVENTAS_TAX_RATE', '0'),
 
     // Papel de los comprobantes en PDF: letter (carta) o a4.
@@ -79,6 +96,24 @@ return [
         'identity' => 'Documento de identidad',
         'tax_id' => 'Identificación fiscal',
         'passport' => 'Pasaporte',
+    ],
+
+    'payment_methods' => [
+        'cash' => 'Efectivo',
+        'card' => 'Tarjeta',
+        'transfer' => 'Transferencia o depósito',
+        'cheque' => 'Cheque',
+        'platform' => 'Plataforma digital',
+        'other' => 'Otro',
+    ],
+
+    'units' => [
+        'unit' => 'Unidad',
+        'kg' => 'Kilogramo',
+        'g' => 'Gramo',
+        'l' => 'Litro',
+        'ml' => 'Mililitro',
+        'm' => 'Metro',
     ],
 
 ];
