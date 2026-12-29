@@ -57,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:'.Permission::ManagePurchases->value)->group(function () {
         Route::livewire('compras', 'pages::purchases.index')->name('purchases.index');
         Route::livewire('compras/nueva', 'pages::purchases.create')->name('purchases.create');
+        Route::livewire('por-pagar', 'pages::payables.index')->name('payables.index');
         Route::livewire('compras/{purchase}', 'pages::purchases.show')->whereNumber('purchase')->name('purchases.show');
     });
 

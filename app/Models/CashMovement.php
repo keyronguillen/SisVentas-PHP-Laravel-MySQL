@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $reason
  * @property CarbonImmutable $created_at
  * @property User $user
+ * @property CashSession $session
  */
 #[Unguarded]
 class CashMovement extends Model
@@ -29,6 +30,14 @@ class CashMovement extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<CashSession, $this>
+     */
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(CashSession::class, 'cash_session_id');
     }
 
     /**

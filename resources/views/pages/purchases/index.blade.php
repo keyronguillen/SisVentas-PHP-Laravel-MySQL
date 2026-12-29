@@ -58,7 +58,12 @@ new #[Title('Compras')] class extends Component {
                     <flux:table.cell>{{ $purchase->purchased_on->format('d/m/Y') }}</flux:table.cell>
                     <flux:table.cell variant="strong">{{ $purchase->supplier->name }}</flux:table.cell>
                     <flux:table.cell>{{ $purchase->receiptLabel() }}</flux:table.cell>
-                    <flux:table.cell align="end">{{ Money::format($purchase->total) }}</flux:table.cell>
+                    <flux:table.cell align="end">
+                        {{ Money::format($purchase->total) }}
+                        @if ((float) $purchase->due() !== 0.0)
+                            <div class="text-xs {{ $purchase->isOverdue() ? 'font-medium text-red-700 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400' }}">{{ (float) $purchase->due() > 0 ? 'Debes' : 'A favor' }}: {{ Money::format(ltrim($purchase->due(), '-')) }}</div>
+                        @endif
+                    </flux:table.cell>
                     <flux:table.cell><x-operation-badge :cancelled="$purchase->isCancelled()" /></flux:table.cell>
                     <flux:table.cell align="end">
                         <flux:button size="sm" variant="ghost" :href="route('purchases.show', $purchase)" wire:navigate>Ver</flux:button>

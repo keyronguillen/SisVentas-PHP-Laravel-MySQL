@@ -4,6 +4,7 @@ namespace App\Actions\Purchases;
 
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\PurchasePayment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -12,6 +13,7 @@ class CancelPurchase
 {
     /**
      * Anula la compra y retira sus unidades del stock. Falla si alguna ya no está.
+     * Lo que conste como pagado queda por recuperar del proveedor.
      */
     public function handle(User $user, Purchase $purchase): void
     {
@@ -38,6 +40,9 @@ class CancelPurchase
                 }
             }
 
+            // Lo pagado sin anotar cómo no se reclama: solo cuentan los pagos registrados.
+            $locked->paid = $locked->payments->reject->isCancelled()
+                ->reduce(fn (string $sum, PurchasePayment $payment): string => bcadd($sum, $payment->amount, 2), '0.00');
             $locked->cancelled_at = now();
             $locked->canceller()->associate($user);
             $locked->save();

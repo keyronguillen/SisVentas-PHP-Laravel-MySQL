@@ -3,9 +3,12 @@
 use App\Actions\Purchases\RegisterPurchase;
 use App\Concerns\SelectsProducts;
 use App\Enums\Permission;
+use App\Models\CashSession;
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Support\Fiscal;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +26,15 @@ new #[Title('Nueva compra')] class extends Component {
     public string $purchased_on = '';
     public string $tax_rate = '';
 
+    public string $condition = 'cash';
+    public string $due_on = '';
+
+    /** Pago al contado o, a crédito, anticipo. */
+    public string $method = '';
+    public string $detail = '';
+    public string $amount = '';
+    public bool $from_cash = false;
+
     /** @var list<array{product_id: int, quantity: string, unit_cost: string}> */
     public array $items = [];
 
@@ -36,6 +48,23 @@ new #[Title('Nueva compra')] class extends Component {
         $this->receipt_type = (string) array_key_first(config('sisventas.receipt_types'));
         $this->purchased_on = $this->today();
         $this->tax_rate = (string) config('sisventas.tax_rate');
+        $this->method = (string) array_key_first(Fiscal::paymentMethods());
+    }
+
+    public function updatedCondition(): void
+    {
+        $this->reset('amount', 'from_cash');
+        $this->resetValidation();
+
+        if ($this->condition === 'credit' && $this->due_on === '') {
+            $date = CarbonImmutable::canBeCreatedFromFormat($this->purchased_on, 'Y-m-d') ? $this->purchased_on : $this->today();
+            $this->due_on = CarbonImmutable::parse($date)->addDays(config()->integer('sisventas.credit_days'))->toDateString();
+        }
+    }
+
+    public function updatedMethod(): void
+    {
+        $this->from_cash = false;
     }
 
     /**
@@ -69,6 +98,8 @@ new #[Title('Nueva compra')] class extends Component {
     public function save(RegisterPurchase $register): void
     {
         $this->receipt_number = trim($this->receipt_number);
+        $this->detail = trim($this->detail);
+        $isCredit = $this->condition === 'credit';
 
         $validated = $this->validate([
             'supplier_id' => ['required', Rule::exists(Supplier::class, 'id')->where('is_active', true)],
@@ -76,6 +107,12 @@ new #[Title('Nueva compra')] class extends Component {
             'receipt_number' => ['string', 'max:50'],
             'purchased_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:'.$this->today()],
             'tax_rate' => ['required', 'numeric', 'decimal:0,2', 'between:0,100'],
+            'condition' => ['required', Rule::in(['cash', 'credit'])],
+            'due_on' => $isCredit ? ['required', 'date_format:Y-m-d', 'after_or_equal:purchased_on', 'before:'.CarbonImmutable::parse($this->today())->addYears(5)->toDateString()] : [],
+            'method' => ['required', Rule::in(array_keys(Fiscal::paymentMethods()))],
+            'detail' => [Rule::requiredIf($this->method === 'other' && (! $isCredit || $this->amount !== '')), 'string', 'max:100'],
+            'amount' => $isCredit ? ['nullable', 'numeric', 'decimal:0,2', 'between:0.01,9999999999999.99'] : [],
+            'from_cash' => ['boolean'],
             'items' => ['required', 'array', 'list', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists(Product::class, 'id')->where('is_active', true)],
             'items.*.quantity' => ['required', 'integer', 'between:1,100000'],
@@ -84,7 +121,19 @@ new #[Title('Nueva compra')] class extends Component {
             'items.required' => 'Añade al menos un artículo.',
             'items.*.product_id.exists' => 'Este artículo ya no está activo. Quítalo para continuar.',
             'purchased_on.before_or_equal' => 'La fecha no puede ser futura.',
+            'due_on.after_or_equal' => 'La fecha límite no puede ser anterior a la compra.',
+            'detail.required' => 'Escribe cómo se pagó.',
         ]);
+
+        $hasPayment = ! $isCredit || $this->amount !== '';
+        $fromCash = $hasPayment && $this->from_cash && $this->method === CashSession::CASH;
+
+        if ($fromCash) {
+            $this->authorize(Permission::ManageSales->value);
+        }
+
+        /** @var numeric-string|null $amount */
+        $amount = $isCredit ? $this->amount : null;
 
         $purchase = $register->handle(
             Auth::user(),
@@ -94,6 +143,13 @@ new #[Title('Nueva compra')] class extends Component {
                 'receipt_number' => $validated['receipt_number'] === '' ? null : $validated['receipt_number'],
                 'purchased_on' => $validated['purchased_on'],
                 'tax_rate' => $validated['tax_rate'],
+                'due_on' => $isCredit ? $this->due_on : null,
+                'payment' => $hasPayment ? [
+                    'method' => $this->method,
+                    'detail' => $this->detail === '' ? null : $this->detail,
+                    'amount' => $amount,
+                    'from_cash' => $fromCash,
+                ] : null,
             ],
             array_map(fn (array $item): array => [
                 'product_id' => (int) $item['product_id'],
@@ -145,6 +201,13 @@ new #[Title('Nueva compra')] class extends Component {
             <flux:input wire:model="receipt_number" label="Número de comprobante" maxlength="50" autocomplete="off" />
             <flux:input wire:model="purchased_on" label="Fecha" type="date" required />
             <flux:input wire:model.live.debounce.400ms="tax_rate" label="Impuesto (%)" type="number" min="0" max="100" step="0.01" required />
+            <flux:select wire:model.live="condition" label="Condición" required>
+                <flux:select.option value="cash">Contado</flux:select.option>
+                <flux:select.option value="credit">Crédito</flux:select.option>
+            </flux:select>
+            @if ($condition === 'credit')
+                <flux:input wire:model="due_on" type="date" label="Fecha límite de pago" required />
+            @endif
         </div>
 
         <flux:separator />
@@ -197,6 +260,24 @@ new #[Title('Nueva compra')] class extends Component {
         </flux:table>
 
         <x-totals :subtotal="$this->totals['subtotal']" :taxes="[['rate' => $tax_rate, 'tax' => $this->totals['tax']]]" :total="$this->totals['total']" />
+
+        <div class="space-y-3">
+            <flux:heading level="2">{{ $condition === 'credit' ? 'Anticipo (opcional)' : 'Pago' }}</flux:heading>
+            <div class="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <flux:select wire:model.live="method" label="Forma de pago" required>
+                    @foreach (Fiscal::paymentMethods() as $key => $label)
+                        <flux:select.option :value="$key">{{ $label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:input wire:model="detail" label="Referencia" placeholder="Opcional, salvo con «Otro»" maxlength="100" autocomplete="off" />
+                @if ($condition === 'credit')
+                    <flux:input wire:model="amount" type="number" min="0.01" step="0.01" label="Importe del anticipo" placeholder="Sin anticipo" />
+                @else
+                    <flux:error name="amount" />
+                @endif
+            </div>
+            <x-from-cash :$method label="Sale de la caja" />
+        </div>
 
         <div class="flex justify-end gap-2">
             <flux:button variant="ghost" :href="route('purchases.index')" wire:navigate>Cancelar</flux:button>

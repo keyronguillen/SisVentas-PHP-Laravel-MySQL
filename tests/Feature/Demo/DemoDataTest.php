@@ -70,6 +70,14 @@ class DemoDataTest extends TestCase
         $this->assertGreaterThan(0, Sale::whereRaw(Sale::DUE.' > 0')->count());
         $this->assertSame(0, Sale::whereRaw(Sale::DUE.' < 0')->count());
 
+        // Igual con los proveedores: hay deudas, y ningún pago con fecha futura.
+        foreach (Purchase::with('payments')->get() as $purchase) {
+            $this->assertSame(0, bccomp($purchase->paid, $purchase->payments->reduce(fn (string $sum, $payment): string => bcadd($sum, $payment->amount, 2), '0'), 2));
+        }
+
+        $this->assertGreaterThan(0, Purchase::whereRaw(Purchase::DUE.' > 0')->count());
+        $this->assertSame(0, DB::table('purchase_payments')->where('paid_at', '>', now())->count());
+
         // Cada documento lleva la fecha simulada de su venta, y cada anulación su nota.
         $this->assertSame(0, DB::table('documents')->join('sales', 'sales.id', '=', 'sale_id')->where('type', 'ticket')->whereColumn('issued_at', '!=', 'sales.created_at')->count());
         $this->assertSame(Sale::whereNotNull('cancelled_at')->count(), DB::table('documents')->where('type', 'credit_note')->count());

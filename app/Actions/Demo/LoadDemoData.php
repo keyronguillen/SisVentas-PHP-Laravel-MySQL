@@ -3,6 +3,7 @@
 namespace App\Actions\Demo;
 
 use App\Actions\Purchases\RegisterPurchase;
+use App\Actions\Purchases\RegisterPurchasePayment;
 use App\Actions\Sales\CancelSale;
 use App\Actions\Sales\RegisterPayment;
 use App\Actions\Sales\RegisterSale;
@@ -67,11 +68,14 @@ class LoadDemoData
     /** Aparte, para que los créditos no cambien qué se vende. */
     private readonly Randomizer $creditRandom;
 
+    private readonly Randomizer $purchaseRandom;
+
     /** @var array<int, int> Unidades de cada artículo durante la simulación. */
     private array $stock = [];
 
     public function __construct(
         private readonly RegisterPurchase $registerPurchase,
+        private readonly RegisterPurchasePayment $registerPurchasePayment,
         private readonly RegisterSale $registerSale,
         private readonly CancelSale $cancelSale,
         private readonly RegisterPayment $registerPayment,
@@ -79,6 +83,7 @@ class LoadDemoData
         // Con una semilla fija, los ejemplos se parecen siempre.
         $this->random = new Randomizer(new Mt19937(2026));
         $this->creditRandom = new Randomizer(new Mt19937(2027));
+        $this->purchaseRandom = new Randomizer(new Mt19937(2028));
     }
 
     /**
@@ -203,14 +208,22 @@ class LoadDemoData
         }
 
         foreach ($orders as $supplier => $items) {
+            $onCredit = $this->purchaseRandom->getInt(1, 100) <= 40;
             $purchase = $this->registerPurchase->handle($user, [
                 'supplier_id' => $supplier,
                 'receipt_type' => 'invoice',
                 'receipt_number' => 'EJ-'.$at->format('ymd'),
                 'purchased_on' => $at->toDateString(),
                 'tax_rate' => $this->taxRate(),
-            ], $items);
+                'due_on' => $onCredit ? $at->addDays(30)->toDateString() : null,
+                'payment' => $onCredit ? null : ['method' => 'transfer', 'detail' => null, 'amount' => null],
+            ], $items, $at);
             $this->backdate($purchase, $at);
+
+            // Uno de cada cinco créditos se queda sin pagar al vencer.
+            if ($onCredit && $this->purchaseRandom->getInt(1, 5) > 1 && $at->addDays(28)->isPast()) {
+                $this->registerPurchasePayment->handle($user, $purchase, 'transfer', null, $purchase->due(), at: $at->addDays(28));
+            }
         }
     }
 

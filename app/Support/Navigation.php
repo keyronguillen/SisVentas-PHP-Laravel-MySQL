@@ -20,6 +20,7 @@ class Navigation
             ['Por cobrar', 'receivables.index', 'wallet', Permission::ManageSales],
             ['Caja', 'cash.index', 'calculator', Permission::ManageSales],
             ['Compras', 'purchases.index', 'shopping-cart', Permission::ManagePurchases],
+            ['Por pagar', 'payables.index', 'clipboard-document-list', Permission::ManagePurchases],
             ['Categorías', 'categories.index', 'tag', Permission::ManageCatalog],
             ['Artículos', 'products.index', 'cube', Permission::ManageCatalog],
             ['Proveedores', 'suppliers.index', 'truck', Permission::ManagePurchases],

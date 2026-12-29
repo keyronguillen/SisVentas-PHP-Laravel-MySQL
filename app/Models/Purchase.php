@@ -21,13 +21,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string $subtotal
  * @property numeric-string $tax
  * @property numeric-string $total
+ * @property numeric-string $paid
+ * @property CarbonImmutable|null $due_on
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $cancelled_by
  * @property CarbonImmutable $created_at
+ * @property Supplier $supplier
  */
 #[Unguarded]
 class Purchase extends Model
 {
+    /** @var array<string, mixed> */
+    protected $attributes = ['paid' => '0.00'];
+
+    /** Lo mismo que due(), para consultas. SQLite necesita el redondeo. */
+    public const DUE = 'round(case when cancelled_at is null then total else 0 end - paid, 2)';
+
     /**
      * @return BelongsTo<Supplier, $this>
      */
@@ -60,6 +69,36 @@ class Purchase extends Model
         return $this->hasMany(PurchaseItem::class);
     }
 
+    /**
+     * @return HasMany<PurchasePayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(PurchasePayment::class)->orderBy('paid_at')->orderBy('id');
+    }
+
+    /**
+     * Lo que falta por pagar o, si es negativo, lo que el proveedor debe devolver.
+     *
+     * @return numeric-string
+     */
+    public function due(): string
+    {
+        return bcsub($this->isCancelled() ? '0' : $this->total, $this->paid, 2);
+    }
+
+    public function isCredit(): bool
+    {
+        return $this->due_on !== null;
+    }
+
+    public function isOverdue(): bool
+    {
+        return $this->due_on !== null
+            && bccomp($this->due(), '0', 2) > 0
+            && $this->due_on->toDateString() < now(config()->string('sisventas.timezone'))->toDateString();
+    }
+
     public function isCancelled(): bool
     {
         return $this->cancelled_at !== null;
@@ -87,6 +126,8 @@ class Purchase extends Model
             'subtotal' => 'decimal:2',
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
+            'paid' => 'decimal:2',
+            'due_on' => 'date',
             'cancelled_at' => 'datetime',
         ];
     }

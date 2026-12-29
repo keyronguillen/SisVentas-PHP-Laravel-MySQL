@@ -47,11 +47,17 @@ class DeleteDemoData
 
             // Sus líneas se borran en cascada.
             $sales = $this->delete($this->onlyDemo(Sale::query()));
+
+            foreach ($this->onlyDemo(Purchase::query())->pluck('id')->chunk(500) as $chunk) {
+                $sessions = $sessions->merge($this->purchaseMovements()->whereIn('purchase_id', $chunk)->distinct()->pluck('cash_session_id'));
+            }
+
+            $purchases = $this->delete($this->onlyDemo(Purchase::query()));
             // Cajas cerradas en las que solo se practicó.
             DB::table('cash_sessions')->whereIn('id', $sessions->unique())->whereNotNull('closed_at')
                 ->whereNotExists(fn ($sub) => $sub->from('payments')->whereColumn('payments.cash_session_id', 'cash_sessions.id'))
+                ->whereNotIn('id', $this->purchaseMovements()->distinct()->pluck('cash_session_id'))
                 ->delete();
-            $purchases = $this->delete($this->onlyDemo(Purchase::query()));
             $kept = 0;
 
             foreach (self::REFERENCES as $table => $references) {
@@ -119,6 +125,16 @@ class DeleteDemoData
     }
 
     /**
+     * Movimientos de caja de pagos a proveedores.
+     *
+     * @return \Illuminate\Database\Query\Builder
+     */
+    private function purchaseMovements()
+    {
+        return DB::table('purchase_payments')->join('cash_movements', 'cash_movements.id', '=', 'cash_movement_id');
+    }
+
+    /**
      * La próxima venta sigue a la última que quede, o vuelve a ser la número 1.
      */
     private function restartNumbering(): void
@@ -136,7 +152,7 @@ class DeleteDemoData
             return;
         }
 
-        foreach (['documents', 'payments', 'cash_sessions', 'cash_movements', 'cash_counts', 'sales', 'sale_items', 'purchases', 'purchase_items', ...array_keys(self::REFERENCES)] as $table) {
+        foreach (['documents', 'payments', 'cash_sessions', 'cash_movements', 'cash_counts', 'sales', 'sale_items', 'purchases', 'purchase_items', 'purchase_payments', ...array_keys(self::REFERENCES)] as $table) {
             DB::statement("ALTER TABLE {$table} AUTO_INCREMENT = 1");
         }
     }

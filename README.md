@@ -41,7 +41,7 @@ quitan también las operaciones que hayas hecho solo con artículos de ejemplo; 
 |---|---|
 | Administrador | Todo, incluidos los usuarios, los ajustes, corregir o anular ventas, reembolsar y anular pagos |
 | Vendedor | Clientes, ventas y cobros |
-| Almacén | Categorías, artículos, proveedores y compras |
+| Almacén | Categorías, artículos, proveedores, compras y sus pagos |
 
 Se definen en `app/Enums/Role.php`. Los usuarios se desactivan, no se borran, para conservar
 quién hizo cada operación.
@@ -79,6 +79,10 @@ del cliente, el administrador registra el reembolso ahí mismo. Un pago anotado 
 
 En efectivo se puede escribir con cuánto pagó el cliente: el sistema calcula el vuelto y lo imprime en el recibo.
 En la caja solo cuenta lo cobrado, no lo recibido.
+
+Las compras funcionan igual: al contado o a crédito, con sus pagos en el detalle de la compra. **Por pagar**
+reúne lo que debes, lo vencido y lo que un proveedor te debe devolver por una compra anulada. Si pagas en
+efectivo con la caja abierta, puedes marcar que sale de ella y se anota la salida.
 
 ### Caja
 
