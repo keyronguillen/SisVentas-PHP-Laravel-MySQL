@@ -78,7 +78,8 @@ al iniciar Windows, activa **Settings → General → Start Docker Desktop when 
 ## Copias de seguridad
 
 Cada día que el equipo esté encendido se guarda una copia en la carpeta `copias`. Se conservan las
-30 últimas diarias; las que hagas a mano no se borran nunca.
+30 últimas diarias; las que hagas a mano no se borran nunca. Incluyen las fotos de los artículos, que se
+guardan en la base de datos reducidas a 600 píxeles.
 
 | Acción | Comando |
 |---|---|

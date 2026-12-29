@@ -17,7 +17,7 @@ create() {
     partial=$(mktemp "$dir/.parcial-XXXXXX")
 
     if ! mysqldump "${connection[@]}" --single-transaction --no-tablespaces --set-gtid-purged=OFF \
-        --skip-masking-policies --routines --triggers "$MYSQL_DATABASE" | gzip >"$partial" || ! complete "$partial"; then
+        --skip-masking-policies --hex-blob --routines --triggers "$MYSQL_DATABASE" | gzip >"$partial" || ! complete "$partial"; then
         rm -f "$partial"
         echo "No se pudo hacer la copia." >&2
         return 1

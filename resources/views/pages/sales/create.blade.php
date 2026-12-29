@@ -175,8 +175,13 @@ new #[Title('Nueva venta')] class extends Component {
                     @php($product = $this->products->get($item['product_id']))
                     <flux:table.row :key="'item-'.$item['product_id']">
                         <flux:table.cell variant="strong">
-                            {{ $product?->name }}
-                            <div class="text-xs font-normal text-zinc-500 dark:text-zinc-400">Stock: {{ $product?->stock }}</div>
+                            <div class="flex items-center gap-3">
+                                <x-product-photo :product="$product" />
+                                <div>
+                                    {{ $product?->name }}
+                                    <div class="text-xs font-normal text-zinc-500 dark:text-zinc-400">Stock: {{ $product?->stock }}</div>
+                                </div>
+                            </div>
                             <flux:error :name="'items.'.$index.'.product_id'" />
                         </flux:table.cell>
                         <flux:table.cell>

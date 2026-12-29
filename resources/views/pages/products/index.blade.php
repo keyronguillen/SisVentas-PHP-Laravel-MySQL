@@ -4,19 +4,25 @@ use App\Concerns\SearchesRecords;
 use App\Enums\Permission;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductPhoto;
 use App\Support\Money;
+use App\Support\Photo;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 new #[Title('Artículos')] class extends Component {
-    use SearchesRecords;
+    use SearchesRecords, WithFileUploads;
 
     #[Url(as: 'categoria', except: '')]
     public string $categoryFilter = '';
@@ -30,6 +36,13 @@ new #[Title('Artículos')] class extends Component {
     public string $description = '';
     public string $price = '';
 
+    /** Foto recién elegida, todavía sin guardar. */
+    public ?TemporaryUploadedFile $photo = null;
+    public bool $removePhoto = false;
+
+    #[Locked]
+    public string $currentPhoto = '';
+
     public function boot(): void
     {
         $this->authorize(Permission::ManageCatalog->value);
@@ -42,7 +55,7 @@ new #[Title('Artículos')] class extends Component {
     public function products(): LengthAwarePaginator
     {
         return Product::query()
-            ->with('category')
+            ->with(['category', 'photo'])
             ->whereAny(['name', 'code'], 'like', $this->searchPattern())
             ->when($this->categoryFilter !== '', fn ($query) => $query->where('category_id', $this->categoryFilter))
             ->orderBy('name')
@@ -81,6 +94,7 @@ new #[Title('Artículos')] class extends Component {
         $this->name = $product->name;
         $this->description = $product->description ?? '';
         $this->price = $product->price;
+        $this->currentPhoto = $product->photo?->url() ?? '';
 
         Flux::modal('product-form')->show();
     }
@@ -100,9 +114,23 @@ new #[Title('Artículos')] class extends Component {
             'name' => ['required', 'string', 'max:100'],
             'description' => ['string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'photo' => ['nullable', 'file', 'mimes:jpg,png,webp', 'max:2048', 'dimensions:max_width=2000,max_height=2000'],
         ], ['code.ascii' => 'El código no puede llevar acentos ni eñes: los lectores no los admiten.']);
 
-        $product->fill([...$validated, 'description' => $this->description ?: null])->save();
+        unset($validated['photo']);
+        $photo = $this->photo === null ? null : (Photo::toWebp($this->photo->get())
+            ?? throw ValidationException::withMessages(['photo' => 'No se puede leer esa imagen. Prueba con otra.']));
+
+        DB::transaction(function () use ($product, $validated, $photo): void {
+            $product->fill([...$validated, 'description' => $this->description ?: null])->save();
+
+            if ($photo !== null) {
+                ProductPhoto::updateOrCreate(['product_id' => $product->id], ['hash' => substr(hash('sha256', $photo), 0, 16), 'data' => $photo]);
+            } elseif ($this->removePhoto) {
+                ProductPhoto::whereKey($product->id)->delete();
+            }
+        });
+        $this->photo?->delete();
 
         Flux::modal('product-form')->close();
         Flux::toast(variant: 'success', text: 'Artículo guardado.');
@@ -120,7 +148,7 @@ new #[Title('Artículos')] class extends Component {
 
     private function resetForm(): void
     {
-        $this->reset('productId', 'category_id', 'code', 'name', 'description', 'price');
+        $this->reset('productId', 'category_id', 'code', 'name', 'description', 'price', 'photo', 'removePhoto', 'currentPhoto');
         $this->resetValidation();
     }
 }; ?>
@@ -154,8 +182,7 @@ new #[Title('Artículos')] class extends Component {
 
     <flux:table :paginate="$this->products">
         <flux:table.columns>
-            <flux:table.column>Código</flux:table.column>
-            <flux:table.column>Nombre</flux:table.column>
+            <flux:table.column>Artículo</flux:table.column>
             <flux:table.column>Categoría</flux:table.column>
             <flux:table.column align="end">Precio</flux:table.column>
             <flux:table.column align="end">Stock</flux:table.column>
@@ -165,8 +192,15 @@ new #[Title('Artículos')] class extends Component {
         <flux:table.rows>
             @forelse ($this->products as $product)
                 <flux:table.row :key="$product->id">
-                    <flux:table.cell class="font-mono">{{ $product->code }}</flux:table.cell>
-                    <flux:table.cell variant="strong">{{ $product->name }}</flux:table.cell>
+                    <flux:table.cell variant="strong">
+                        <div class="flex items-center gap-3">
+                            <x-product-photo :product="$product" />
+                            <div>
+                                {{ $product->name }}
+                                <div class="font-mono text-xs font-normal text-zinc-500 dark:text-zinc-400">{{ $product->code }}</div>
+                            </div>
+                        </div>
+                    </flux:table.cell>
                     <flux:table.cell>{{ $product->category->name }}</flux:table.cell>
                     <flux:table.cell align="end">{{ Money::format($product->price) }}</flux:table.cell>
                     <flux:table.cell align="end">{{ $product->stock }}</flux:table.cell>
@@ -175,7 +209,7 @@ new #[Title('Artículos')] class extends Component {
                 </flux:table.row>
             @empty
                 <flux:table.row>
-                    <flux:table.cell colspan="7" class="text-center">
+                    <flux:table.cell colspan="6" class="text-center">
                         {{ $search === '' && $categoryFilter === '' ? 'Todavía no hay artículos.' : 'Ningún artículo coincide con la búsqueda.' }}
                     </flux:table.cell>
                 </flux:table.row>
@@ -184,7 +218,7 @@ new #[Title('Artículos')] class extends Component {
     </flux:table>
 
     <flux:modal name="product-form" class="w-full max-w-lg">
-        <form wire:submit="save" class="space-y-6">
+        <form wire:submit="save" x-data="photoForm" class="space-y-6">
             <flux:heading size="lg">{{ $productId === null ? 'Nuevo artículo' : 'Editar artículo' }}</flux:heading>
             <flux:input wire:model="code" label="Código" description="Puedes escribirlo o leerlo con un lector de código de barras." maxlength="50" required autocomplete="off" />
             <flux:input wire:model="name" label="Nombre" maxlength="100" required autocomplete="off" />
@@ -197,8 +231,9 @@ new #[Title('Artículos')] class extends Component {
                 @endforeach
             </flux:select>
             <flux:input wire:model="price" :label="'Precio de venta ('.config('sisventas.currency').')'" type="number" min="0" step="0.01" required />
+            <x-photo-field />
             <flux:textarea wire:model="description" label="Descripción" maxlength="500" rows="3" />
-            <x-form-buttons />
+            <x-form-buttons x-bind:disabled="busy" />
         </form>
     </flux:modal>
 </section>

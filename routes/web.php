@@ -2,6 +2,7 @@
 
 use App\Enums\ContactType;
 use App\Enums\Permission;
+use App\Models\ProductPhoto;
 use App\Models\Sale;
 use App\Support\Pdf;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +11,13 @@ Route::redirect('/', '/dashboard')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
+
+    // La ven todos los roles: aparece en artículos, compras y ventas.
+    Route::get('articulos/{photo}/foto', fn (ProductPhoto $photo) => response($photo->data, headers: [
+        'Content-Type' => 'image/webp',
+        'Cache-Control' => 'private, max-age=31536000, immutable',
+        'X-Content-Type-Options' => 'nosniff',
+    ]))->whereNumber('photo')->name('products.photo');
 
     Route::middleware('can:'.Permission::ManageCatalog->value)->group(function () {
         Route::livewire('categorias', 'pages::categories.index')->name('categories.index');

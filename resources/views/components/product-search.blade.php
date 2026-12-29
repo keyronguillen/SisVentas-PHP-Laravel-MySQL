@@ -21,9 +21,12 @@
                     wire:click="addProduct({{ $match->id }})"
                     class="flex w-full justify-between gap-4 rounded-md px-3 py-2 text-start text-sm hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-600 dark:focus-visible:bg-zinc-600"
                 >
-                    <span>
-                        {{ $match->name }}
-                        <span class="block font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $match->code }}</span>
+                    <span class="flex items-center gap-3">
+                        <x-product-photo :product="$match" />
+                        <span>
+                            {{ $match->name }}
+                            <span class="block font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $match->code }}</span>
+                        </span>
                     </span>
                     @if ($forSale)
                         <span class="text-end tabular-nums">

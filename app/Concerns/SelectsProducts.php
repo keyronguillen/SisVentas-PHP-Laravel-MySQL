@@ -35,6 +35,7 @@ trait SelectsProducts
         }
 
         return Product::query()
+            ->with('photo')
             ->where('is_active', true)
             ->whereAny(['name', 'code'], 'like', '%'.addcslashes($term, '%_\\').'%')
             ->orderByRaw('code = ? desc', [$term])
@@ -51,7 +52,7 @@ trait SelectsProducts
     #[Computed]
     public function products(): Collection
     {
-        return Product::query()->findMany(array_column($this->items, 'product_id'))->keyBy('id');
+        return Product::query()->with('photo')->findMany(array_column($this->items, 'product_id'))->keyBy('id');
     }
 
     /**

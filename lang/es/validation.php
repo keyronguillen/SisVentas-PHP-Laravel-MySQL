@@ -185,6 +185,7 @@ return [
         'currency' => 'moneda',
         'timezone' => 'zona horaria',
         'paper' => 'papel',
+        'photo' => 'foto',
         'low_stock' => 'aviso de reposición',
     ],
 ];
