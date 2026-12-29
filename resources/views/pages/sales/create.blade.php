@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -20,6 +21,10 @@ new #[Title('Nueva venta')] class extends Component {
 
     public string $customer_id = '';
     public string $receipt_type = '';
+
+    /** Impuesto con el que se calculó el total que ve el vendedor. */
+    #[Locked]
+    public string $tax_rate = '';
 
     /** @var list<array{product_id: int, quantity: string, unit_price: string, discount: string}> */
     public array $items = [];
@@ -32,6 +37,7 @@ new #[Title('Nueva venta')] class extends Component {
     public function mount(): void
     {
         $this->receipt_type = (string) array_key_first(config('sisventas.receipt_types'));
+        $this->tax_rate = (string) config('sisventas.tax_rate');
     }
 
     /**
@@ -57,7 +63,7 @@ new #[Title('Nueva venta')] class extends Component {
                 'price' => $this->amount($item['unit_price']),
                 'discount' => $this->amount($item['discount']),
             ], $this->items),
-            (string) config('sisventas.tax_rate'),
+            $this->tax_rate,
         );
     }
 
@@ -79,6 +85,13 @@ new #[Title('Nueva venta')] class extends Component {
             'items.*.unit_price' => ['required', 'numeric', 'decimal:0,2', 'between:0,99999999.99'],
             'items.*.discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
         ], ['items.required' => 'Añade al menos un artículo.']);
+
+        if (bccomp($this->tax_rate, (string) config('sisventas.tax_rate'), 2) !== 0) {
+            $this->tax_rate = (string) config('sisventas.tax_rate');
+            unset($this->totals);
+
+            throw ValidationException::withMessages(['items' => 'El impuesto cambió. Revisa el nuevo total y vuelve a registrar.']);
+        }
 
         try {
             $sale = $register->handle(
@@ -191,7 +204,7 @@ new #[Title('Nueva venta')] class extends Component {
             </flux:table.rows>
         </flux:table>
 
-        <x-totals :subtotal="$this->totals['subtotal']" :tax-rate="config('sisventas.tax_rate')" :tax="$this->totals['tax']" :total="$this->totals['total']" />
+        <x-totals :subtotal="$this->totals['subtotal']" :tax-rate="$tax_rate" :tax="$this->totals['tax']" :total="$this->totals['total']" />
 
         <div class="flex justify-end gap-2">
             <flux:button variant="ghost" :href="route('sales.index')" wire:navigate>Cancelar</flux:button>

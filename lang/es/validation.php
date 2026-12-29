@@ -181,5 +181,10 @@ return [
         'items.*.unit_cost' => 'costo unitario',
         'role' => 'rol',
         'code' => 'código',
+        'business_name' => 'nombre del negocio',
+        'currency' => 'moneda',
+        'timezone' => 'zona horaria',
+        'paper' => 'papel',
+        'low_stock' => 'aviso de reposición',
     ],
 ];

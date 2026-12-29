@@ -46,6 +46,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('usuarios', 'pages::users.index')
         ->middleware('can:'.Permission::ManageUsers->value)
         ->name('users.index');
+
+    Route::livewire('ajustes', 'pages::business.edit')
+        ->middleware('can:'.Permission::ManageSettings->value)
+        ->name('business.edit');
 });
 
 require __DIR__.'/settings.php';

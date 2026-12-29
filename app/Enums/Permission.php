@@ -12,4 +12,5 @@ enum Permission: string
     case ManagePurchases = 'manage-purchases';
     case ManageSales = 'manage-sales';
     case CancelSales = 'cancel-sales';
+    case ManageSettings = 'manage-settings';
 }

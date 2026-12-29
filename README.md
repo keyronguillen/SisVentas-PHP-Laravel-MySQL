@@ -39,7 +39,7 @@ quitan también las operaciones que hayas hecho solo con artículos de ejemplo; 
 
 | Rol | Permisos |
 |---|---|
-| Administrador | Todo, incluidos los usuarios y la anulación de ventas |
+| Administrador | Todo, incluidos los usuarios, los ajustes y la anulación de ventas |
 | Vendedor | Clientes y ventas |
 | Almacén | Categorías, artículos, proveedores y compras |
 
@@ -48,14 +48,15 @@ quién hizo cada operación.
 
 ## Adaptarlo a tu país
 
-- **Moneda:** `SISVENTAS_CURRENCY` en `.env`, con el código ISO 4217 (`USD`, `PEN`, `CRC`, `MXN`...).
-- **Nombre del negocio:** `SISVENTAS_BUSINESS_NAME`, para los comprobantes.
-- **Papel de los PDF:** `SISVENTAS_PAPER`, `letter` (carta) o `a4`.
-- **Aviso de reposición:** `SISVENTAS_LOW_STOCK`, unidades a partir de las que avisa el panel.
-- **Impuesto:** `SISVENTAS_TAX_RATE`, en porcentaje. Se suma al precio de venta; en cada compra se puede cambiar.
-- **Zona horaria:** `SISVENTAS_TIMEZONE`, por ejemplo `America/Lima`.
-- **Comprobantes:** `receipt_types` en `config/sisventas.php`.
-- **Documentos de clientes y proveedores:** `document_types` en `config/sisventas.php`.
+El administrador cambia en la pantalla **Ajustes** el nombre del negocio, la moneda, el impuesto, la
+zona horaria, el papel de los PDF y el aviso de reposición. Los valores `SISVENTAS_*` de `.env` solo
+se usan hasta que guarda esa pantalla por primera vez.
+
+Lo demás se define en `config/sisventas.php`:
+
+- **Monedas disponibles:** `currencies`.
+- **Comprobantes:** `receipt_types`.
+- **Documentos de clientes y proveedores:** `document_types`.
 
 ## Uso diario
 

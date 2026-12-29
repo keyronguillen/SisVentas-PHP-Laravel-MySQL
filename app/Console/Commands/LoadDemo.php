@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Actions\Demo\LoadDemoData;
 use App\Enums\Role;
 use App\Models\User;
+use App\Support\BusinessSettings;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -24,6 +25,7 @@ class LoadDemo extends Command
             return self::FAILURE;
         }
 
+        BusinessSettings::apply();
         $this->line('Creando 90 días de actividad, tarda unos segundos...');
 
         try {

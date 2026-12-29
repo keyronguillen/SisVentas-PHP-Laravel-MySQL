@@ -23,6 +23,7 @@ class Navigation
             ['Proveedores', 'suppliers.index', 'truck', Permission::ManagePurchases],
             ['Clientes', 'customers.index', 'identification', Permission::ManageSales],
             ['Usuarios', 'users.index', 'users', Permission::ManageUsers],
+            ['Ajustes', 'business.edit', 'cog-6-tooth', Permission::ManageSettings],
         ];
 
         $allowed = [];

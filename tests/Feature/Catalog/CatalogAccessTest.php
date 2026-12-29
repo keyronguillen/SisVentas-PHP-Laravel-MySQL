@@ -12,7 +12,7 @@ class CatalogAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ROUTES = ['sales.index', 'purchases.index', 'categories.index', 'products.index', 'suppliers.index', 'customers.index', 'users.index'];
+    private const ROUTES = ['sales.index', 'purchases.index', 'categories.index', 'products.index', 'suppliers.index', 'customers.index', 'users.index', 'business.edit'];
 
     /**
      * @return array<string, array{Role, list<string>}>

@@ -26,6 +26,9 @@ return [
     | La moneda usa el código ISO 4217. Las claves de las listas se guardan
     | en la base de datos: cambia los nombres, pero no las claves ya usadas.
     |
+    | Los valores con env() son los iniciales. Mandan los que el administrador
+    | guarde en la pantalla Ajustes.
+    |
     */
 
     // Nombre que aparece en los comprobantes.
@@ -50,6 +53,27 @@ return [
     ],
 
     'currency' => env('SISVENTAS_CURRENCY', 'USD'),
+
+    // Opciones de la pantalla Ajustes. Los importes se calculan siempre con dos decimales.
+    'currencies' => [
+        'ARS' => 'Peso argentino',
+        'BOB' => 'Boliviano',
+        'BRL' => 'Real brasileño',
+        'COP' => 'Peso colombiano',
+        'CRC' => 'Colón costarricense',
+        'CUP' => 'Peso cubano',
+        'DOP' => 'Peso dominicano',
+        'USD' => 'Dólar estadounidense',
+        'EUR' => 'Euro',
+        'GTQ' => 'Quetzal guatemalteco',
+        'HNL' => 'Lempira hondureño',
+        'MXN' => 'Peso mexicano',
+        'NIO' => 'Córdoba nicaragüense',
+        'PAB' => 'Balboa panameño',
+        'PEN' => 'Sol peruano',
+        'UYU' => 'Peso uruguayo',
+        'VES' => 'Bolívar venezolano',
+    ],
 
     'document_types' => [
         'identity' => 'Documento de identidad',
