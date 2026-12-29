@@ -24,6 +24,16 @@ class Money
     }
 
     /**
+     * @param  numeric-string  $a
+     * @param  numeric-string  $b
+     * @return numeric-string
+     */
+    public static function min(string $a, string $b): string
+    {
+        return bccomp($a, $b, 2) <= 0 ? $a : $b;
+    }
+
+    /**
      * Impuesto de un importe, redondeado al céntimo.
      *
      * @param  numeric-string  $base
@@ -87,8 +97,8 @@ class Money
         return rtrim(rtrim(number_format((float) $rate, 2, ',', ''), '0'), ',');
     }
 
-    public static function format(string $amount): string
+    public static function format(string $amount, ?string $currency = null): string
     {
-        return (string) Number::currency((float) $amount, config()->string('sisventas.currency'), app()->getLocale());
+        return (string) Number::currency((float) $amount, $currency ?? config()->string('sisventas.currency'), app()->getLocale());
     }
 }

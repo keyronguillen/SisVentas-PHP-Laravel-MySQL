@@ -5,7 +5,10 @@ namespace App\Actions\Sales;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use App\Support\DocumentDraft;
 use App\Support\Money;
+use App\Support\ReceiptNumber;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,9 +24,11 @@ class RegisterSale
      * @param  array{customer_id: int|null, receipt_type: string, payment_method: string, payment_detail: string|null}  $data
      * @param  non-empty-list<array{product_id: int, quantity: int, unit_price: numeric-string, discount: numeric-string, tax_rate: numeric-string}>  $items
      */
-    public function handle(User $user, array $data, array $items): Sale
+    public function handle(User $user, array $data, array $items, ?CarbonImmutable $at = null): Sale
     {
-        return DB::transaction(function () use ($user, $data, $items): Sale {
+        $at = ($at ?? CarbonImmutable::now())->utc();
+
+        return DB::transaction(function () use ($user, $data, $items, $at): Sale {
             // Bloquear los artículos siempre por orden de id impide vender dos veces la misma
             // unidad y que dos ventas simultáneas se queden esperándose.
             $products = Product::query()
@@ -55,7 +60,7 @@ class RegisterSale
                 ];
             }
 
-            $sale = new Sale([...$data, ...Arr::except(Money::sum($lines), 'taxes')]);
+            $sale = new Sale([...$data, ...Arr::except(Money::sum($lines), 'taxes'), 'created_at' => $at]);
             $sale->user()->associate($user);
 
             foreach ($items as $item) {
@@ -63,29 +68,12 @@ class RegisterSale
             }
 
             // El número va al final: mientras está bloqueado, otras ventas de la misma caja esperan.
-            $sale->fill($this->nextNumber($data['receipt_type']))->save();
+            $sale->fill(ReceiptNumber::next($data['receipt_type']))->save();
             $sale->items()->createMany(array_map(fn (array $line): array => Arr::except($line, 'base'), $lines));
+            DocumentDraft::forSale($sale->load('items.product'))->save();
 
             return $sale;
         }, attempts: 3);
-    }
-
-    /**
-     * Siguiente número de ese comprobante en esta caja. Si la venta falla, no se gasta.
-     *
-     * @return array{branch: int, terminal: int, number: int}
-     */
-    private function nextNumber(string $receiptType): array
-    {
-        $place = ['branch' => (int) config('sisventas.branch'), 'terminal' => (int) config('sisventas.terminal')];
-        $sequence = DB::table('receipt_sequences')->where(['receipt_type' => $receiptType, ...$place]);
-
-        // Sumar antes de leer bloquea la fila: dos ventas a la vez nunca reciben el mismo número.
-        if ($sequence->clone()->increment('last_number') === 0) {
-            DB::table('receipt_sequences')->insert(['receipt_type' => $receiptType, ...$place, 'last_number' => 1]);
-        }
-
-        return [...$place, 'number' => (int) $sequence->value('last_number')];
     }
 
     /**

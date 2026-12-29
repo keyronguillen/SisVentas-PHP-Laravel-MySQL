@@ -39,7 +39,7 @@ quitan también las operaciones que hayas hecho solo con artículos de ejemplo; 
 
 | Rol | Permisos |
 |---|---|
-| Administrador | Todo, incluidos los usuarios, los ajustes y la anulación de ventas |
+| Administrador | Todo, incluidos los usuarios, los ajustes, y corregir o anular ventas |
 | Vendedor | Clientes y ventas |
 | Almacén | Categorías, artículos, proveedores y compras |
 
@@ -55,7 +55,7 @@ se usan hasta que guarda esa pantalla por primera vez.
 Lo demás se define en `config/sisventas.php`:
 
 - **Monedas disponibles:** `currencies`.
-- **Comprobantes:** `receipt_types`.
+- **Comprobantes y notas:** `receipt_types` y `note_types`.
 - **Documentos de clientes y proveedores:** `document_types`.
 - **Formas de pago y unidades:** `payment_methods` y `units`.
 
@@ -67,6 +67,22 @@ el código CABYS de cada artículo, y valida sus formatos. Otro país se añade 
 Cada artículo puede tener su propio impuesto; si no, usa el general. Los comprobantes se numeran por
 tipo, sucursal y caja (`001-00001-0000000001`). Esa numeración es interna: **todavía no se emiten
 facturas electrónicas** ni se envía nada a Hacienda.
+
+### Documentos y notas
+
+Cada venta emite un documento con su propia copia de los datos del negocio, el cliente y los artículos.
+La aplicación no permite cambiarlo ni borrarlo, y avisa si alguien lo altera en la base de datos. Los
+errores se corrigen desde el detalle de la venta, solo el administrador:
+
+| Motivo | Documento | Stock |
+|---|---|---|
+| Devolución de mercancía | Nota de crédito | Vuelve, salvo que se indique lo contrario |
+| Rebaja o cobro de más | Nota de crédito | No cambia |
+| Cargo o cobro de menos | Nota de débito | No cambia |
+| Anular la venta | Nota de crédito por lo que quede | Vuelve |
+
+Las ventas anteriores a la numeración no tienen documento: solo se pueden anular, y sin nota.
+`demo:borrar` es la única excepción: elimina los documentos de las ventas de ejemplo.
 
 ## Uso diario
 
@@ -139,5 +155,5 @@ También `vite-plus`, que debe subir a la vez que el alias `vite` de `package.js
 - [x] 4. Ventas
 - [x] 5. Panel, código de barras, PDF, moneda e impuestos
 - [x] 6. GitHub Actions, DevSecOps y copias de seguridad
-- [ ] 7. Facturación: datos fiscales (hecho), documentos y notas de crédito, factura electrónica de Costa Rica
+- [ ] 7. Facturación: datos fiscales (hecho), documentos y notas (hecho), factura electrónica de Costa Rica
 - [ ] 8. Kubernetes (opcional)

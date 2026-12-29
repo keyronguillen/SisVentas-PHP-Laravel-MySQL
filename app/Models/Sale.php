@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
-use App\Support\Fiscal;
-use App\Support\Money;
+use App\Support\DocumentDraft;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string $subtotal
  * @property numeric-string $tax
  * @property numeric-string $total
+ * @property numeric-string $adjustment
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $cancelled_by
  * @property CarbonImmutable $created_at
@@ -32,6 +33,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Unguarded]
 class Sale extends Model
 {
+    /** @var array<string, mixed> */
+    protected $attributes = ['adjustment' => '0.00'];
+
     /**
      * @return BelongsTo<Customer, $this>
      */
@@ -64,6 +68,16 @@ class Sale extends Model
         return $this->hasMany(SaleItem::class);
     }
 
+    /**
+     * El comprobante primero y después sus notas, por orden de emisión.
+     *
+     * @return HasMany<Document, $this>
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class)->orderBy('id');
+    }
+
     public function isCancelled(): bool
     {
         return $this->cancelled_at !== null;
@@ -74,42 +88,36 @@ class Sale extends Model
         return $this->customer->name ?? 'Cliente general';
     }
 
-    public function receiptLabel(): string
-    {
-        /** @var array<string, string> $types */
-        $types = config('sisventas.receipt_types');
-
-        return trim(($types[$this->receipt_type] ?? $this->receipt_type).' '.$this->receiptNumber());
-    }
-
     /**
-     * Sucursal, caja y número, por ejemplo "001-00001-0000000012". Las ventas anteriores a
-     * la numeración no lo tienen.
+     * Su comprobante. Las ventas anteriores a la numeración no guardaron ninguno: se
+     * muestra uno provisional con los datos actuales.
      */
-    public function receiptNumber(): ?string
+    public function document(): Document
     {
-        return $this->number === null ? null : sprintf('%03d-%05d-%010d', $this->branch, $this->terminal, $this->number);
-    }
-
-    public function paymentLabel(): string
-    {
-        return $this->payment_method === null ? 'Sin registrar' : Fiscal::label('payment_methods', $this->payment_method);
+        return $this->documents->first(fn (Document $document): bool => ! $document->isNote()) ?? DocumentDraft::forSale($this);
     }
 
     /**
-     * Impuesto cobrado por cada porcentaje, de mayor a menor.
+     * @return Collection<int, Document>
+     */
+    public function notes(): Collection
+    {
+        return $this->documents->filter(fn (Document $document): bool => $document->isNote());
+    }
+
+    /**
+     * Total después de sus notas.
      *
-     * @return list<array{rate: numeric-string, tax: numeric-string}>
+     * @return numeric-string
      */
-    public function taxes(): array
+    public function balance(): string
     {
-        $lines = [];
+        return bcadd($this->total, $this->adjustment, 2);
+    }
 
-        foreach ($this->items as $item) {
-            $lines[] = ['base' => $item->total(), 'tax_rate' => $item->tax_rate, 'tax' => $item->tax];
-        }
-
-        return Money::sum($lines)['taxes'];
+    public function isAdjusted(): bool
+    {
+        return bccomp($this->adjustment, '0', 2) !== 0;
     }
 
     /**
@@ -124,6 +132,7 @@ class Sale extends Model
             'subtotal' => 'decimal:2',
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
+            'adjustment' => 'decimal:2',
             'cancelled_at' => 'datetime',
         ];
     }

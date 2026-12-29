@@ -38,23 +38,6 @@ class BusinessSettings
     }
 
     /**
-     * Datos del emisor para el encabezado de los comprobantes; solo los que estén rellenos.
-     *
-     * @return list<string>
-     */
-    public static function issuerLines(): array
-    {
-        $document = config()->string('sisventas.document_number');
-
-        return array_values(array_filter([
-            config()->string('sisventas.legal_name'),
-            $document === '' ? '' : Fiscal::label('document_types', config()->string('sisventas.document_type')).' '.$document,
-            config()->string('sisventas.address'),
-            implode(' · ', array_filter([config()->string('sisventas.phone'), config()->string('sisventas.email')])),
-        ]));
-    }
-
-    /**
      * @return array<string, string>
      */
     private static function stored(): array

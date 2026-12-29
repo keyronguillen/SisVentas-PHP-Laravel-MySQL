@@ -244,12 +244,10 @@ class LoadDemoData
             'receipt_type' => 'ticket',
             'payment_method' => ['cash', 'card', 'transfer'][$this->random->getInt(0, 2)],
             'payment_detail' => null,
-        ], $items);
-        $this->backdate($sale, $at);
+        ], $items, $at);
 
         if ($this->random->getInt(1, 100) <= 2) {
-            $this->cancelSale->handle($user, $sale);
-            $sale->forceFill(['cancelled_at' => $at->addMinute()->utc()])->save();
+            $this->cancelSale->handle($user, $sale, $at->addMinute());
 
             foreach ($items as $item) {
                 $this->stock[$item['product_id']] += $item['quantity'];

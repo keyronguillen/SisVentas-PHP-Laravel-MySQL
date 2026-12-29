@@ -2,6 +2,7 @@
 
 use App\Enums\ContactType;
 use App\Enums\Permission;
+use App\Models\Document;
 use App\Models\ProductPhoto;
 use App\Models\Sale;
 use App\Support\Pdf;
@@ -29,13 +30,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('ventas', 'pages::sales.index')->name('sales.index');
         Route::livewire('ventas/nueva', 'pages::sales.create')->name('sales.create');
         Route::livewire('ventas/{sale}', 'pages::sales.show')->whereNumber('sale')->name('sales.show');
-        Route::get('ventas/{sale}/comprobante', fn (Sale $sale) => view('sales.receipt', [
-            'sale' => $sale->load('items.product', 'customer', 'user'),
-        ]))->whereNumber('sale')->name('sales.receipt');
-        Route::get('ventas/{sale}/pdf', fn (Sale $sale) => response(
-            Pdf::render('sales.pdf', ['sale' => $sale->load('items.product', 'customer', 'user')], config()->string('sisventas.paper')),
-            headers: ['Content-Type' => 'application/pdf', 'Content-Disposition' => "inline; filename=\"venta-{$sale->id}.pdf\""],
-        ))->whereNumber('sale')->name('sales.pdf');
+        Route::livewire('ventas/{sale}/nota', 'pages::sales.note')->whereNumber('sale')
+            ->middleware('can:'.Permission::CancelSales->value)->name('sales.note');
+
+        $receipt = fn (Document $document) => view('documents.receipt', ['document' => $document]);
+        $pdf = fn (Document $document, string $name) => response(
+            Pdf::render('documents.pdf', ['document' => $document], config()->string('sisventas.paper')),
+            headers: ['Content-Type' => 'application/pdf', 'Content-Disposition' => "inline; filename=\"{$name}.pdf\""],
+        );
+
+        Route::get('ventas/{sale}/comprobante', fn (Sale $sale) => $receipt($sale->document()))->whereNumber('sale')->name('sales.receipt');
+        Route::get('ventas/{sale}/pdf', fn (Sale $sale) => $pdf($sale->document(), "venta-{$sale->id}"))->whereNumber('sale')->name('sales.pdf');
+        Route::get('documentos/{document}/comprobante', $receipt)->whereNumber('document')->name('documents.receipt');
+        Route::get('documentos/{document}/pdf', fn (Document $document) => $pdf($document, "documento-{$document->id}"))->whereNumber('document')->name('documents.pdf');
     });
 
     Route::middleware('can:'.Permission::ManagePurchases->value)->group(function () {

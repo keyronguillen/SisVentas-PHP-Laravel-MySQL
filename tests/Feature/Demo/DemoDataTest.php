@@ -62,12 +62,16 @@ class DemoDataTest extends TestCase
             $this->assertSame((int) $bought - (int) $sold, $product->stock, $product->name);
         }
 
+        // Cada documento lleva la fecha simulada de su venta, y cada anulación su nota.
+        $this->assertSame(0, DB::table('documents')->join('sales', 'sales.id', '=', 'sale_id')->where('type', 'ticket')->whereColumn('issued_at', '!=', 'sales.created_at')->count());
+        $this->assertSame(Sale::whereNotNull('cancelled_at')->count(), DB::table('documents')->where('type', 'credit_note')->count());
+
         $this->artisan('demo:cargar')->expectsOutputToContain('ya están cargados')->assertFailed();
         $this->artisan('demo:borrar')->expectsConfirmation('¿Continuar? No se puede deshacer.', 'yes')->assertSuccessful();
 
         $this->assertSame([0, 0, 0, 0], [Sale::count(), Purchase::count(), Product::count(), Supplier::count()]);
         $this->assertSame(0, DB::table('demo_records')->count() + DB::table('sale_items')->count() + DB::table('purchase_items')->count());
-        $this->assertSame(0, DB::table('receipt_sequences')->count());
+        $this->assertSame(0, DB::table('receipt_sequences')->count() + DB::table('documents')->count());
         $this->assertTrue(Customer::sole()->is($customer));
         $this->assertTrue(Category::sole()->is($category));
         $this->artisan('demo:borrar')->expectsOutput('No hay datos de ejemplo.')->assertSuccessful();

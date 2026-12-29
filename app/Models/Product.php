@@ -70,7 +70,7 @@ class Product extends Model
      */
     public function effectiveTaxCode(): ?string
     {
-        return isset(Fiscal::taxes()[$this->tax_code]) ? $this->tax_code : Fiscal::taxCode($this->effectiveTaxRate());
+        return $this->tax_code !== null && isset(Fiscal::taxes()[$this->tax_code]) ? $this->tax_code : Fiscal::taxCode($this->effectiveTaxRate());
     }
 
     /**

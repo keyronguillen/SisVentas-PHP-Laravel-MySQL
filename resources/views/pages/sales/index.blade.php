@@ -24,7 +24,7 @@ new #[Title('Ventas')] class extends Component {
     public function sales(): LengthAwarePaginator
     {
         $term = trim($this->search);
-        // También el número del comprobante, por ejemplo 001-00001-0000000012.
+        // También el número del comprobante o de una nota, por ejemplo 001-00001-0000000012.
         $receipt = preg_match('/^(\d{1,3})-(\d{1,5})-(\d{1,10})$/', $term, $parts) === 1
             ? ['branch' => (int) $parts[1], 'terminal' => (int) $parts[2], 'number' => (int) $parts[3]]
             : null;
@@ -35,7 +35,7 @@ new #[Title('Ventas')] class extends Component {
                 fn ($query) => $query
                     ->whereRelation('customer', 'name', 'like', $this->searchPattern())
                     ->when(ctype_digit($term), fn ($query) => $query->orWhere('id', $term))
-                    ->when($receipt, fn ($query, array $receipt) => $query->orWhere(fn ($query) => $query->where($receipt))),
+                    ->when($receipt, fn ($query, array $receipt) => $query->orWhereHas('documents', fn ($query) => $query->where($receipt))),
             ))
             ->orderByDesc('id')
             ->paginate(10);
@@ -64,8 +64,13 @@ new #[Title('Ventas')] class extends Component {
                     <flux:table.cell>{{ $sale->id }}</flux:table.cell>
                     <flux:table.cell>{{ $sale->created_at->timezone(config('sisventas.timezone'))->format('d/m/Y H:i') }}</flux:table.cell>
                     <flux:table.cell variant="strong">{{ $sale->customerName() }}</flux:table.cell>
-                    <flux:table.cell align="end">{{ Money::format($sale->total) }}</flux:table.cell>
-                    <flux:table.cell><x-operation-badge :cancelled="$sale->isCancelled()" /></flux:table.cell>
+                    <flux:table.cell align="end">
+                        {{ Money::format($sale->total) }}
+                        @if ($sale->isAdjusted() && ! $sale->isCancelled())
+                            <div class="text-xs text-zinc-500 dark:text-zinc-400">Con notas: {{ Money::format($sale->balance()) }}</div>
+                        @endif
+                    </flux:table.cell>
+                    <flux:table.cell><x-operation-badge :cancelled="$sale->isCancelled()" :adjusted="$sale->isAdjusted()" /></flux:table.cell>
                     <flux:table.cell align="end">
                         <flux:button size="sm" variant="ghost" :href="route('sales.show', $sale)" wire:navigate>Ver</flux:button>
                     </flux:table.cell>

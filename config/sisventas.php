@@ -69,6 +69,11 @@ return [
         'ticket' => 'Tiquete',
     ],
 
+    'note_types' => [
+        'credit_note' => 'Nota de crédito',
+        'debit_note' => 'Nota de débito',
+    ],
+
     'currency' => env('SISVENTAS_CURRENCY', 'USD'),
 
     // Opciones de la pantalla Ajustes. Los importes se calculan siempre con dos decimales.

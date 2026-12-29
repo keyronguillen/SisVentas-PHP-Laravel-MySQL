@@ -75,7 +75,7 @@ class SalesTest extends TestCase
         $sale = Sale::sole();
         // 23,50 - 1,50 + 0,30 = 22,30; 13 % = 2,899.
         $this->assertSame(['22.30', '2.90', '25.20'], [$sale->subtotal, $sale->tax, $sale->total]);
-        $this->assertSame([['rate' => '13.00', 'tax' => '2.90']], $sale->taxes());
+        $this->assertSame([['rate' => '13.00', 'tax' => '2.90']], $sale->document()->taxes());
         $this->assertTrue($sale->customer?->is($customer));
         $this->assertTrue($sale->user->is($this->seller));
         $this->assertSame([0, 0], [$coffee->refresh()->stock, $soap->refresh()->stock]);

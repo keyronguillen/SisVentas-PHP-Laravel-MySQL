@@ -64,7 +64,7 @@ class FiscalDataTest extends TestCase
         $this->assertSame(['08', '02', '10', '08'], $sale->items->pluck('tax_code')->all());
         $this->assertSame([
             ['rate' => '13.00', 'tax' => '1.35'], ['rate' => '1.00', 'tax' => '0.10'], ['rate' => '0.00', 'tax' => '0.00'],
-        ], $sale->taxes());
+        ], $sale->document()->taxes());
 
         foreach (['sales.show', 'sales.receipt'] as $route) {
             $this->get(route($route, $sale))->assertOk()->assertSee('Impuesto (13 %)')->assertSee('Impuesto (1 %)');
@@ -79,7 +79,7 @@ class FiscalDataTest extends TestCase
         $this->sell($product);
         $product->update(['tax_rate' => '4.00', 'tax_code' => '04']);
 
-        $this->assertSame([['rate' => '13.00', 'tax' => '13.00']], Sale::sole()->taxes());
+        $this->assertSame([['rate' => '13.00', 'tax' => '13.00']], Sale::sole()->document()->taxes());
     }
 
     public function test_the_seller_cannot_change_the_tax(): void
@@ -105,7 +105,7 @@ class FiscalDataTest extends TestCase
         $this->assertSame([
             'Factura 001-00001-0000000001', 'Factura 001-00001-0000000002', 'Factura 001-00001-0000000003',
             'Tiquete 001-00001-0000000001', 'Factura 002-00030-0000000001',
-        ], Sale::query()->orderBy('id')->get()->map->receiptLabel()->all());
+        ], Sale::query()->orderBy('id')->get()->map(fn (Sale $sale): string => $sale->document()->label())->all());
 
         $last = Sale::query()->latest('id')->firstOrFail();
         Livewire::test('pages::sales.index')->set('search', '002-00030-0000000001')
@@ -221,14 +221,14 @@ class FiscalDataTest extends TestCase
         $sale = Sale::sole();
 
         // Antes el impuesto se calculaba sobre la suma: 13 % de 1,05 = 0,14, y no 0,15.
-        Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_12_29_200000_add_fiscal_data.php']);
+        Artisan::call('migrate:rollback', ['--step' => 2]);
         $this->assertSame(13.0, (float) DB::table('sales')->value('tax_rate'));
         DB::table('sales')->update(['tax' => '0.14', 'total' => '1.19']);
         Artisan::call('migrate');
 
         $sale = Sale::sole();
         $this->assertSame('1.19', $sale->total);
-        $this->assertSame([['rate' => '13.00', 'tax' => '0.14']], $sale->taxes());
-        $this->assertSame(['Factura', 'Sin registrar'], [$sale->receiptLabel(), $sale->paymentLabel()]);
+        $this->assertSame([['rate' => '13.00', 'tax' => '0.14']], $sale->document()->taxes());
+        $this->assertSame(['Factura', null], [$sale->document()->label(), $sale->document()->content['payment']]);
     }
 }

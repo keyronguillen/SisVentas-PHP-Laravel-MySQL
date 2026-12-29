@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Cifras del panel para los últimos días, hoy incluido, según la zona horaria del negocio.
- * Las operaciones anuladas nunca cuentan.
+ * Las operaciones anuladas nunca cuentan, y las notas de crédito y débito ajustan el día de su venta.
  */
 class BusinessReport
 {
@@ -36,14 +36,14 @@ class BusinessReport
         // El periodo anterior termina a esta misma hora, para comparar tramos iguales.
         $previous = $this->salesBetween($this->from->subDays($this->days), $this->now->subDays($this->days));
 
-        $total = $this->decimal($current->sum('total'));
+        $total = $this->decimal($current->sum(DB::raw('total + adjustment')));
         $count = $current->count();
 
         return [
             'total' => $total,
             'count' => $count,
             'average' => $count === 0 ? '0.00' : bcadd(bcdiv($total, (string) $count, 4), '0.005', 2),
-            'change' => $this->change($total, $this->decimal($previous->sum('total'))),
+            'change' => $this->change($total, $this->decimal($previous->sum(DB::raw('total + adjustment')))),
         ];
     }
 
@@ -66,7 +66,7 @@ class BusinessReport
         // sin depender de las tablas de zonas de MySQL.
         $rows = $this->salesBetween($this->from, $this->now)
             ->toBase()
-            ->selectRaw('substr(created_at, 1, 16) as moment, sum(total) as total')
+            ->selectRaw('substr(created_at, 1, 16) as moment, sum(total + adjustment) as total')
             ->groupByRaw('substr(created_at, 1, 16)')
             ->pluck('total', 'moment');
 
@@ -106,7 +106,8 @@ class BusinessReport
             ->join('products', 'products.id', '=', 'sale_items.product_id')
             ->whereIn('sale_id', $this->salesBetween($this->from, $this->now)->select('id'))
             ->groupBy('products.id', 'products.name')
-            ->select('products.name', DB::raw('sum(quantity) as units'), DB::raw('sum(quantity * unit_price - discount) as amount'))
+            ->select('products.name', DB::raw('sum(quantity - returned) as units'), DB::raw('sum(quantity * unit_price - discount + base_adjustment) as amount'))
+            ->havingRaw('sum(quantity - returned) > 0')
             ->orderByDesc('units')
             ->orderBy('products.name')
             ->limit($limit)

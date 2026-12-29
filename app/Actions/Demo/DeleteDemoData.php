@@ -37,6 +37,11 @@ class DeleteDemoData
     public function handle(): array
     {
         $result = DB::transaction(function (): array {
+            // Es la única forma de borrar documentos, y solo los de ventas de ejemplo.
+            foreach ($this->onlyDemo(Sale::query())->pluck('id')->chunk(500) as $chunk) {
+                DB::table('documents')->whereIn('sale_id', $chunk)->delete();
+            }
+
             // Sus líneas se borran en cascada.
             $sales = $this->delete($this->onlyDemo(Sale::query()));
             $purchases = $this->delete($this->onlyDemo(Purchase::query()));
@@ -115,8 +120,8 @@ class DeleteDemoData
             DB::table('receipt_sequences')->delete();
             DB::table('receipt_sequences')->insertUsing(
                 ['receipt_type', 'branch', 'terminal', 'last_number'],
-                DB::table('sales')->whereNotNull('number')->groupBy('receipt_type', 'branch', 'terminal')
-                    ->select(['receipt_type', 'branch', 'terminal', DB::raw('max(number)')]),
+                DB::table('documents')->groupBy('type', 'branch', 'terminal')
+                    ->select(['type', 'branch', 'terminal', DB::raw('max(number)')]),
             );
         });
 
@@ -124,7 +129,7 @@ class DeleteDemoData
             return;
         }
 
-        foreach (['sales', 'sale_items', 'purchases', 'purchase_items', ...array_keys(self::REFERENCES)] as $table) {
+        foreach (['documents', 'sales', 'sale_items', 'purchases', 'purchase_items', ...array_keys(self::REFERENCES)] as $table) {
             DB::statement("ALTER TABLE {$table} AUTO_INCREMENT = 1");
         }
     }
