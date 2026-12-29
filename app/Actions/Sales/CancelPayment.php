@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Models\CashSession;
 use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\User;
@@ -11,7 +12,8 @@ use Illuminate\Validation\ValidationException;
 class CancelPayment
 {
     /**
-     * Anula un pago anotado por error. No se borra: queda a la vista y deja de contar.
+     * Anula un pago anotado por error. No se borra: queda a la vista y deja de contar, también en
+     * la caja si sigue abierta. Un arqueo ya cerrado no cambia.
      */
     public function handle(User $user, Payment $payment): void
     {
@@ -21,6 +23,10 @@ class CancelPayment
 
             if ($locked->isCancelled()) {
                 throw ValidationException::withMessages(['payment' => 'Este pago ya estaba anulado.']);
+            }
+
+            if ($locked->cash_session_id !== null) {
+                CashSession::query()->sharedLock()->find($locked->cash_session_id);
             }
 
             $paid = bcsub($sale->paid, $locked->amount, 2);

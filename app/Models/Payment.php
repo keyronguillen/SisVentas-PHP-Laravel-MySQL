@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $sale_id
  * @property int $user_id
+ * @property int|null $cash_session_id
  * @property string $method
  * @property string|null $detail
  * @property numeric-string $amount

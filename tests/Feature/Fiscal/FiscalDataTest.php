@@ -222,7 +222,7 @@ class FiscalDataTest extends TestCase
         $sale = Sale::sole();
 
         // Antes el impuesto se calculaba sobre la suma: 13 % de 1,05 = 0,14, y no 0,15.
-        Artisan::call('migrate:rollback', ['--step' => 3]);
+        $this->rollBackTo('2026_12_29_200000_add_fiscal_data');
         $this->assertSame(13.0, (float) DB::table('sales')->value('tax_rate'));
         DB::table('sales')->update(['tax' => '0.14', 'total' => '1.19']);
         Artisan::call('migrate');

@@ -66,6 +66,7 @@
         @endif
 
         @if ($due > 0 || ($due < 0 && $isAdmin))
+            <x-cash-closed-notice />
             <form wire:submit="pay({{ $due < 0 ? 'true' : 'false' }})" class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <flux:select wire:model="method" label="Forma de pago" required>
                     @foreach (Fiscal::paymentMethods() as $key => $label)

@@ -203,5 +203,9 @@ return [
         'payments.*.detail' => 'referencia del pago',
         'payments.*.amount' => 'importe',
         'due_on' => 'fecha límite',
+        'reason' => 'motivo',
+        'note' => 'explicación',
+        'counted.*' => 'importe contado',
+        'opening_amount' => 'fondo inicial',
     ],
 ];

@@ -294,7 +294,7 @@ class DocumentsTest extends TestCase
         $old = $this->sale($this->product());
         DB::table('sales')->where('id', $old->id)->update(['number' => null]);
 
-        Artisan::call('migrate:rollback', ['--step' => 2]);
+        $this->rollBackTo('2026_12_29_210000_create_documents_table');
         Artisan::call('migrate');
 
         $document = Document::sole();

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Models\CashSession;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
@@ -29,9 +30,11 @@ class RegisterSale
      */
     public function handle(User $user, array $data, array $items, ?CarbonImmutable $at = null): Sale
     {
+        // Una venta con fecha propia, como las de ejemplo, no pasa por la caja abierta ahora.
+        $isLive = $at === null;
         $at = ($at ?? CarbonImmutable::now())->utc();
 
-        return DB::transaction(function () use ($user, $data, $items, $at): Sale {
+        return DB::transaction(function () use ($user, $data, $items, $at, $isLive): Sale {
             // Bloquear los artículos siempre por orden de id impide vender dos veces la misma
             // unidad y que dos ventas simultáneas se queden esperándose.
             $products = Product::query()
@@ -72,10 +75,12 @@ class RegisterSale
                 Product::query()->whereKey($item['product_id'])->decrement('stock', $item['quantity']);
             }
 
+            $session = $isLive && $payments !== [] ? CashSession::current('share') : null;
+
             // El número va al final: mientras está bloqueado, otras ventas de la misma caja esperan.
             $sale->fill(ReceiptNumber::next($data['receipt_type']))->save();
             $sale->items()->createMany(array_map(fn (array $line): array => Arr::except($line, 'base'), $lines));
-            $sale->payments()->createMany($payments);
+            $sale->payments()->createMany(array_map(fn (array $payment): array => [...$payment, 'cash_session_id' => $session?->id], $payments));
             DocumentDraft::forSale($sale->load('items.product'))->save();
 
             return $sale;

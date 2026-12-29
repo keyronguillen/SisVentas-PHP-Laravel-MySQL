@@ -299,6 +299,8 @@ new #[Title('Nueva venta')] class extends Component {
             </flux:table.rows>
         </flux:table>
 
+        <x-cash-closed-notice />
+
         <div class="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
             <div class="order-last min-w-0 space-y-3 xl:order-first">
                 <flux:heading level="2">{{ $condition === 'credit' ? 'Anticipo' : 'Pago' }}</flux:heading>

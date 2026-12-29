@@ -37,13 +37,20 @@ class DeleteDemoData
     public function handle(): array
     {
         $result = DB::transaction(function (): array {
+            $sessions = collect();
+
             // Es la única forma de borrar documentos, y solo los de ventas de ejemplo.
             foreach ($this->onlyDemo(Sale::query())->pluck('id')->chunk(500) as $chunk) {
+                $sessions = $sessions->merge(DB::table('payments')->whereIn('sale_id', $chunk)->whereNotNull('cash_session_id')->distinct()->pluck('cash_session_id'));
                 DB::table('documents')->whereIn('sale_id', $chunk)->delete();
             }
 
             // Sus líneas se borran en cascada.
             $sales = $this->delete($this->onlyDemo(Sale::query()));
+            // Cajas cerradas en las que solo se practicó.
+            DB::table('cash_sessions')->whereIn('id', $sessions->unique())->whereNotNull('closed_at')
+                ->whereNotExists(fn ($sub) => $sub->from('payments')->whereColumn('payments.cash_session_id', 'cash_sessions.id'))
+                ->delete();
             $purchases = $this->delete($this->onlyDemo(Purchase::query()));
             $kept = 0;
 
@@ -129,7 +136,7 @@ class DeleteDemoData
             return;
         }
 
-        foreach (['documents', 'payments', 'sales', 'sale_items', 'purchases', 'purchase_items', ...array_keys(self::REFERENCES)] as $table) {
+        foreach (['documents', 'payments', 'cash_sessions', 'cash_movements', 'cash_counts', 'sales', 'sale_items', 'purchases', 'purchase_items', ...array_keys(self::REFERENCES)] as $table) {
             DB::statement("ALTER TABLE {$table} AUTO_INCREMENT = 1");
         }
     }

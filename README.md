@@ -77,6 +77,15 @@ Los abonos se registran en el detalle de la venta, y **Por cobrar** reúne lo pe
 hay que devolver. Cada pago tiene su recibo para imprimir. Si una nota o una anulación deja dinero a favor
 del cliente, el administrador registra el reembolso ahí mismo. Un pago anotado por error se anula, no se borra.
 
+### Caja
+
+En **Caja** se abre el turno con un fondo inicial. Los cobros y reembolsos se le suman solos, y se anotan a
+mano las entradas y salidas de efectivo que no son ventas. Al cerrar se cuenta cada forma de pago: si algo no
+cuadra hay que explicarlo. Una caja cerrada no se reabre ni cambia.
+
+Abrirla no es obligatorio: con la caja cerrada se puede vender, pero ese cobro no entra en ningún arqueo.
+Hay una caja abierta por cada sucursal y terminal de Ajustes.
+
 ### Documentos y notas
 
 Cada venta emite un documento con su propia copia de los datos del negocio, el cliente y los artículos.

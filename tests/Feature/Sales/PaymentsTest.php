@@ -278,7 +278,7 @@ class PaymentsTest extends TestCase
         app(CancelSale::class)->handle($this->admin, $cancelled);
         app(RegisterNote::class)->handle($this->admin, $adjusted, NoteOperation::Discount, 'Prueba', [$adjusted->items()->sole()->id => '10']);
 
-        Artisan::call('migrate:rollback', ['--step' => 1]);
+        $this->rollBackTo('2026_12_29_220000_create_payments_table');
         $this->assertSame(['card', 'V1'], array_values((array) DB::table('sales')->select('payment_method', 'payment_detail')->first()));
         DB::table('sales')->where('id', $old->id)->update(['payment_method' => null, 'payment_detail' => null]);
         Artisan::call('migrate');

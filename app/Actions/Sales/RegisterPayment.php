@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Models\CashSession;
 use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\User;
@@ -38,6 +39,7 @@ class RegisterPayment
 
             return $locked->payments()->create([
                 'user_id' => $user->id,
+                'cash_session_id' => $at === null ? CashSession::current('share')?->id : null,
                 'method' => $method,
                 'detail' => $detail,
                 'amount' => $signed,

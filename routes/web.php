@@ -2,6 +2,7 @@
 
 use App\Enums\ContactType;
 use App\Enums\Permission;
+use App\Models\CashSession;
 use App\Models\Document;
 use App\Models\Payment;
 use App\Models\ProductPhoto;
@@ -30,6 +31,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:'.Permission::ManageSales->value)->group(function () {
         Route::livewire('ventas', 'pages::sales.index')->name('sales.index');
         Route::livewire('ventas/nueva', 'pages::sales.create')->name('sales.create');
+        Route::livewire('caja', 'pages::cash.index')->name('cash.index');
+        Route::livewire('caja/{session}', 'pages::cash.show')->whereNumber('session')->name('cash.show');
+        Route::get('caja/{session}/resumen', fn (CashSession $session) => view('cash.receipt', ['session' => $session]))
+            ->whereNumber('session')->name('cash.receipt');
         Route::livewire('por-cobrar', 'pages::receivables.index')->name('receivables.index');
         Route::get('pagos/{payment}/recibo', fn (Payment $payment) => view('payments.receipt', ['payment' => $payment]))
             ->whereNumber('payment')->name('payments.receipt');
