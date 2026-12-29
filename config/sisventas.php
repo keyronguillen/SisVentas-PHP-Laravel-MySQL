@@ -103,6 +103,9 @@ return [
         'passport' => 'Pasaporte',
     ],
 
+    // Plazo que se propone en las ventas a crédito.
+    'credit_days' => 30,
+
     'payment_methods' => [
         'cash' => 'Efectivo',
         'card' => 'Tarjeta',

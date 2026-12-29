@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\NoteOperation;
 use App\Models\Customer;
 use App\Models\Document;
+use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\User;
@@ -49,11 +50,13 @@ class DocumentDraft
                 ...self::business(),
                 'customer' => $sale->customer === null ? null : self::customer($sale->customer),
                 'seller' => $sale->user->name,
-                'payment' => $sale->payment_method === null ? null : [
-                    'method' => $sale->payment_method,
-                    'label' => Fiscal::label('payment_methods', $sale->payment_method),
-                    'detail' => $sale->payment_detail,
-                ],
+                'payments' => $sale->payments->filter(fn (Payment $payment): bool => ! $payment->isCancelled())->values()->map(fn (Payment $payment): array => [
+                    'method' => $payment->method,
+                    'label' => $payment->methodLabel(),
+                    'detail' => $payment->detail,
+                    'amount' => $payment->amount,
+                ])->all(),
+                'due_on' => $sale->due_on?->toDateString(),
                 'lines' => $lines,
                 'note' => null,
             ],
@@ -95,7 +98,6 @@ class DocumentDraft
                 ...self::business(),
                 'customer' => $original->content['customer'],
                 'seller' => $user->name,
-                'payment' => null,
                 'lines' => $lines,
                 'note' => [
                     'operation' => $operation->value,

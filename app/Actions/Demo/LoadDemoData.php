@@ -4,6 +4,7 @@ namespace App\Actions\Demo;
 
 use App\Actions\Purchases\RegisterPurchase;
 use App\Actions\Sales\CancelSale;
+use App\Actions\Sales\RegisterPayment;
 use App\Actions\Sales\RegisterSale;
 use App\Models\Category;
 use App\Models\Customer;
@@ -63,6 +64,9 @@ class LoadDemoData
 
     private readonly Randomizer $random;
 
+    /** Aparte, para que los créditos no cambien qué se vende. */
+    private readonly Randomizer $creditRandom;
+
     /** @var array<int, int> Unidades de cada artículo durante la simulación. */
     private array $stock = [];
 
@@ -70,9 +74,11 @@ class LoadDemoData
         private readonly RegisterPurchase $registerPurchase,
         private readonly RegisterSale $registerSale,
         private readonly CancelSale $cancelSale,
+        private readonly RegisterPayment $registerPayment,
     ) {
         // Con una semilla fija, los ejemplos se parecen siempre.
         $this->random = new Randomizer(new Mt19937(2026));
+        $this->creditRandom = new Randomizer(new Mt19937(2027));
     }
 
     /**
@@ -239,18 +245,46 @@ class LoadDemoData
             return;
         }
 
+        $customer = $this->random->getInt(1, 100) <= 55 ? null : $customers[$this->random->getInt(0, count($customers) - 1)];
+        $method = ['cash', 'card', 'transfer'][$this->random->getInt(0, 2)];
+        $onCredit = $customer !== null && $this->creditRandom->getInt(1, 100) <= 15;
+
         $sale = $this->registerSale->handle($user, [
-            'customer_id' => $this->random->getInt(1, 100) <= 55 ? null : $customers[$this->random->getInt(0, count($customers) - 1)],
+            'customer_id' => $customer,
             'receipt_type' => 'ticket',
-            'payment_method' => ['cash', 'card', 'transfer'][$this->random->getInt(0, 2)],
-            'payment_detail' => null,
+            'due_on' => $onCredit ? $at->addDays(30)->toDateString() : null,
+            'payments' => $onCredit ? [] : [['method' => $method, 'detail' => null, 'amount' => null]],
         ], $items, $at);
 
         if ($this->random->getInt(1, 100) <= 2) {
             $this->cancelSale->handle($user, $sale, $at->addMinute());
 
+            if (bccomp($sale->due(), '0', 2) < 0) {
+                $this->registerPayment->handle($user, $sale, $method, null, $sale->paid, refund: true, at: $at->addMinutes(2));
+            }
+
             foreach ($items as $item) {
                 $this->stock[$item['product_id']] += $item['quantity'];
+            }
+
+            return;
+        }
+
+        if ($onCredit) {
+            $this->payInstalments($user, $sale, $method, $at);
+        }
+    }
+
+    /**
+     * La mitad a las dos semanas y el resto a las cuatro; uno de cada cuatro clientes se retrasa.
+     */
+    private function payInstalments(User $user, Sale $sale, string $method, CarbonImmutable $at): void
+    {
+        $isLate = $this->creditRandom->getInt(1, 4) === 1;
+
+        foreach ([[14, bcdiv($sale->total, '2', 2)], [28, null]] as [$days, $amount]) {
+            if ($at->addDays($days)->isPast() && ($amount !== null || ! $isLate)) {
+                $this->registerPayment->handle($user, $sale, $method, null, $amount ?? $sale->due(), at: $at->addDays($days));
             }
         }
     }

@@ -20,12 +20,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $branch
  * @property int|null $terminal
  * @property int|null $number
- * @property string|null $payment_method
- * @property string|null $payment_detail
  * @property numeric-string $subtotal
  * @property numeric-string $tax
  * @property numeric-string $total
  * @property numeric-string $adjustment
+ * @property numeric-string $paid
+ * @property CarbonImmutable|null $due_on
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $cancelled_by
  * @property CarbonImmutable $created_at
@@ -34,7 +34,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Sale extends Model
 {
     /** @var array<string, mixed> */
-    protected $attributes = ['adjustment' => '0.00'];
+    protected $attributes = ['adjustment' => '0.00', 'paid' => '0.00'];
+
+    /** Lo mismo que due(), para consultas. SQLite necesita el redondeo. */
+    public const DUE = 'round(case when cancelled_at is null then total + adjustment else 0 end - paid, 2)';
 
     /**
      * @return BelongsTo<Customer, $this>
@@ -76,6 +79,36 @@ class Sale extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(Document::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('paid_at')->orderBy('id');
+    }
+
+    /**
+     * Lo que falta por cobrar o, si es negativo, por devolver al cliente.
+     *
+     * @return numeric-string
+     */
+    public function due(): string
+    {
+        return bcsub($this->isCancelled() ? '0' : $this->balance(), $this->paid, 2);
+    }
+
+    public function isCredit(): bool
+    {
+        return $this->due_on !== null;
+    }
+
+    public function isOverdue(): bool
+    {
+        return $this->due_on !== null
+            && bccomp($this->due(), '0', 2) > 0
+            && $this->due_on->toDateString() < now(config()->string('sisventas.timezone'))->toDateString();
     }
 
     public function isCancelled(): bool
@@ -133,6 +166,8 @@ class Sale extends Model
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
             'adjustment' => 'decimal:2',
+            'paid' => 'decimal:2',
+            'due_on' => 'date',
             'cancelled_at' => 'datetime',
         ];
     }

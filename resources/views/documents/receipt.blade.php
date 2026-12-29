@@ -36,9 +36,12 @@
                     <p>{{ $content['customer']['document'] }}</p>
                 @endif
                 <p>Atendió: {{ $content['seller'] }}</p>
-                @if ($content['payment'] !== null)
-                    <p>Pago: {{ $content['payment']['label'] }}{{ $content['payment']['detail'] === null ? '' : ' ('.$content['payment']['detail'].')' }}</p>
+                @if ($document->dueDate() !== null)
+                    <p>Crédito, vence el {{ $document->dueDate() }}</p>
                 @endif
+                @foreach ($document->paymentLines() as $payment)
+                    <p>Pago: {{ $payment }}</p>
+                @endforeach
             </div>
 
             @if ($content['note'] !== null)

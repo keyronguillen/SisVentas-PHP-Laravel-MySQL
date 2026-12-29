@@ -3,6 +3,7 @@
 use App\Enums\ContactType;
 use App\Enums\Permission;
 use App\Models\Document;
+use App\Models\Payment;
 use App\Models\ProductPhoto;
 use App\Models\Sale;
 use App\Support\Pdf;
@@ -29,6 +30,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:'.Permission::ManageSales->value)->group(function () {
         Route::livewire('ventas', 'pages::sales.index')->name('sales.index');
         Route::livewire('ventas/nueva', 'pages::sales.create')->name('sales.create');
+        Route::livewire('por-cobrar', 'pages::receivables.index')->name('receivables.index');
+        Route::get('pagos/{payment}/recibo', fn (Payment $payment) => view('payments.receipt', ['payment' => $payment]))
+            ->whereNumber('payment')->name('payments.receipt');
         Route::livewire('ventas/{sale}', 'pages::sales.show')->whereNumber('sale')->name('sales.show');
         Route::livewire('ventas/{sale}/nota', 'pages::sales.note')->whereNumber('sale')
             ->middleware('can:'.Permission::CancelSales->value)->name('sales.note');

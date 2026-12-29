@@ -62,13 +62,15 @@
                     <p class="muted">Atendió</p>
                     <p>{{ $content['seller'] }}</p>
                 </td>
-                @if ($content['payment'] !== null)
+                @if ($document->paymentLines() !== [] || $document->dueDate() !== null)
                     <td>
                         <p class="muted">Forma de pago</p>
-                        <p>{{ $content['payment']['label'] }}</p>
-                        @if ($content['payment']['detail'] !== null)
-                            <p>{{ $content['payment']['detail'] }}</p>
+                        @if ($document->dueDate() !== null)
+                            <p>Crédito, vence el {{ $document->dueDate() }}</p>
                         @endif
+                        @foreach ($document->paymentLines() as $payment)
+                            <p>{{ $payment }}</p>
+                        @endforeach
                     </td>
                 @endif
             </tr>

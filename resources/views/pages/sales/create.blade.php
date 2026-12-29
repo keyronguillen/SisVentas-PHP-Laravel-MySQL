@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Support\Fiscal;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -19,11 +20,17 @@ use Livewire\Component;
 new #[Title('Nueva venta')] class extends Component {
     use SelectsProducts;
 
+    /** La factura electrónica de Costa Rica admite hasta cuatro. */
+    public const MAX_PAYMENTS = 4;
+
     public string $customer_id = '';
     public string $receipt_type = '';
 
-    public string $payment_method = '';
-    public string $payment_detail = '';
+    public string $condition = 'cash';
+    public string $due_on = '';
+
+    /** @var list<array{method: string, detail: string, amount: string}> */
+    public array $payments = [];
 
     /** @var list<array{product_id: int, quantity: string, unit_price: string, discount: string, tax_rate: string}> */
     public array $items = [];
@@ -36,7 +43,65 @@ new #[Title('Nueva venta')] class extends Component {
     public function mount(): void
     {
         $this->receipt_type = (string) array_key_first(config('sisventas.receipt_types'));
-        $this->payment_method = (string) array_key_first(Fiscal::paymentMethods());
+        $this->due_on = $this->today()->addDays(config()->integer('sisventas.credit_days'))->toDateString();
+        $this->addPayment();
+    }
+
+    /**
+     * Al contado se empieza con un pago por el total; a crédito, sin ninguno.
+     */
+    public function updatedCondition(): void
+    {
+        $this->payments = [];
+        $this->resetValidation();
+
+        if ($this->condition !== 'credit') {
+            $this->addPayment();
+        }
+    }
+
+    public function addPayment(): void
+    {
+        if (count($this->payments) < self::MAX_PAYMENTS) {
+            $this->payments[] = ['method' => (string) array_key_first(Fiscal::paymentMethods()), 'detail' => '', 'amount' => ''];
+        }
+    }
+
+    public function removePayment(int $index): void
+    {
+        unset($this->payments[$index]);
+        $this->payments = array_values($this->payments);
+        $this->resetValidation();
+    }
+
+    /**
+     * Lo que falta por repartir entre los pagos; negativo si se pasan.
+     *
+     * @return numeric-string
+     */
+    #[Computed]
+    public function missing(): string
+    {
+        $missing = $this->totals['total'];
+
+        foreach ($this->payments as $payment) {
+            $missing = bcsub($missing, $this->paymentAmount($payment['amount'] ?? ''), 2);
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @return numeric-string
+     */
+    private function paymentAmount(mixed $value): string
+    {
+        return is_string($value) && is_numeric($value) && preg_match('/^\d{1,13}(\.\d{1,2})?$/', $value) === 1 ? $value : '0';
+    }
+
+    private function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now(config()->string('sisventas.timezone'))->startOfDay();
     }
 
     /**
@@ -73,13 +138,18 @@ new #[Title('Nueva venta')] class extends Component {
 
     public function save(RegisterSale $register): void
     {
-        $this->payment_detail = trim($this->payment_detail);
+        $isCredit = $this->condition === 'credit';
+        $this->payments = array_map(fn (array $payment): array => [...$payment, 'detail' => trim((string) ($payment['detail'] ?? ''))], $this->payments);
 
         $validated = $this->validate([
             'customer_id' => ['nullable', Rule::exists(Customer::class, 'id')->where('is_active', true)],
             'receipt_type' => ['required', Rule::in(array_keys(config('sisventas.receipt_types')))],
-            'payment_method' => ['required', Rule::in(array_keys(Fiscal::paymentMethods()))],
-            'payment_detail' => ['required_if:payment_method,other', 'string', 'max:100'],
+            'condition' => ['required', Rule::in(['cash', 'credit'])],
+            'due_on' => $isCredit ? ['required', 'date_format:Y-m-d', 'after_or_equal:'.$this->today()->toDateString(), 'before:'.$this->today()->addYears(5)->toDateString()] : [],
+            'payments' => [$isCredit ? 'present' : 'required', 'array', 'list', 'max:'.self::MAX_PAYMENTS],
+            'payments.*.method' => ['required', Rule::in(array_keys(Fiscal::paymentMethods()))],
+            'payments.*.detail' => ['required_if:payments.*.method,other', 'string', 'max:100'],
+            'payments.*.amount' => ['nullable', 'numeric', 'decimal:0,2', 'between:0.01,9999999999999.99'],
             'items' => ['required', 'array', 'list', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists(Product::class, 'id')],
             'items.*.quantity' => ['required', 'integer', 'between:1,100000'],
@@ -88,7 +158,9 @@ new #[Title('Nueva venta')] class extends Component {
             'items.*.tax_rate' => ['required', 'numeric', 'decimal:0,2', 'between:0,100'],
         ], [
             'items.required' => 'Añade al menos un artículo.',
-            'payment_detail.required_if' => 'Escribe cómo pagó.',
+            'payments.required' => 'Añade al menos un pago, o elige venta a crédito.',
+            'payments.*.detail.required_if' => 'Escribe cómo pagó.',
+            'due_on.after_or_equal' => 'La fecha límite no puede ser anterior a hoy.',
         ]);
 
         try {
@@ -97,8 +169,12 @@ new #[Title('Nueva venta')] class extends Component {
                 [
                     'customer_id' => $this->customer_id === '' ? null : (int) $this->customer_id,
                     'receipt_type' => $validated['receipt_type'],
-                    'payment_method' => $validated['payment_method'],
-                    'payment_detail' => $validated['payment_detail'] === '' ? null : $validated['payment_detail'],
+                    'due_on' => $isCredit ? $this->due_on : null,
+                    'payments' => array_map(fn (array $payment): array => [
+                        'method' => (string) $payment['method'],
+                        'detail' => $payment['detail'] === '' ? null : $payment['detail'],
+                        'amount' => ($payment['amount'] ?? '') === '' ? null : (string) $payment['amount'],
+                    ], $validated['payments']),
                 ],
                 array_map(fn (array $item): array => [
                     'product_id' => (int) $item['product_id'],
@@ -159,12 +235,13 @@ new #[Title('Nueva venta')] class extends Component {
                     <flux:select.option :value="$key">{{ $label }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:select wire:model="payment_method" label="Forma de pago" required>
-                @foreach (Fiscal::paymentMethods() as $key => $label)
-                    <flux:select.option :value="$key">{{ $label }}</flux:select.option>
-                @endforeach
+            <flux:select wire:model.live="condition" label="Condición" required>
+                <flux:select.option value="cash">Contado</flux:select.option>
+                <flux:select.option value="credit">Crédito</flux:select.option>
             </flux:select>
-            <flux:input wire:model="payment_detail" label="Referencia del pago" placeholder="Opcional, salvo con «Otro»" maxlength="100" autocomplete="off" />
+            @if ($condition === 'credit')
+                <flux:input wire:model="due_on" type="date" label="Fecha límite de pago" required />
+            @endif
         </div>
 
         <flux:separator />
@@ -222,7 +299,40 @@ new #[Title('Nueva venta')] class extends Component {
             </flux:table.rows>
         </flux:table>
 
-        <x-totals :subtotal="$this->totals['subtotal']" :taxes="$this->totals['taxes']" :total="$this->totals['total']" />
+        <div class="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
+            <div class="order-last min-w-0 space-y-3 xl:order-first">
+                <flux:heading level="2">{{ $condition === 'credit' ? 'Anticipo' : 'Pago' }}</flux:heading>
+                @foreach ($payments as $index => $payment)
+                    <div wire:key="payment-{{ $index }}-{{ count($payments) }}" class="grid grid-cols-[1fr_auto] items-start gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                        <div class="max-sm:col-span-2">
+                            <flux:select wire:model="payments.{{ $index }}.method" aria-label="Forma de pago" required>
+                                @foreach (Fiscal::paymentMethods() as $key => $label)
+                                    <flux:select.option :value="$key">{{ $label }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                            <flux:error :name="'payments.'.$index.'.method'" />
+                        </div>
+                        <div class="max-sm:col-span-2">
+                            <flux:input wire:model="payments.{{ $index }}.detail" placeholder="Referencia" aria-label="Referencia del pago" maxlength="100" autocomplete="off" />
+                            <flux:error :name="'payments.'.$index.'.detail'" />
+                        </div>
+                        <div>
+                            <flux:input wire:model.live.debounce.400ms="payments.{{ $index }}.amount" type="number" min="0.01" step="0.01" :placeholder="$condition === 'credit' ? 'Importe' : ((float) $this->missing > 0 ? 'Resto: '.$this->missing : 'Resto')" aria-label="Importe del pago" />
+                            <flux:error :name="'payments.'.$index.'.amount'" />
+                        </div>
+                        <flux:button variant="ghost" icon="x-mark" wire:click="removePayment({{ $index }})" aria-label="Quitar pago" />
+                    </div>
+                @endforeach
+                <flux:error name="payments" :nested="false" />
+                @if (count($payments) < $this::MAX_PAYMENTS)
+                    <flux:button size="sm" icon="plus" wire:click="addPayment">{{ $condition === 'credit' ? 'Añadir anticipo' : 'Añadir otra forma de pago' }}</flux:button>
+                @endif
+                @if ($condition === 'credit')
+                    <flux:text>Quedará por cobrar: <strong data-test="missing">{{ Money::format($this->missing) }}</strong></flux:text>
+                @endif
+            </div>
+            <x-totals :subtotal="$this->totals['subtotal']" :taxes="$this->totals['taxes']" :total="$this->totals['total']" />
+        </div>
 
         <div class="flex justify-end gap-2">
             <flux:button variant="ghost" :href="route('sales.index')" wire:navigate>Cancelar</flux:button>

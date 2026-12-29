@@ -116,11 +116,12 @@ class FiscalDataTest extends TestCase
     {
         $form = Livewire::test('pages::sales.create')->call('addProduct', $this->product('1.00')->id);
 
-        $form->set('payment_method', 'other')->call('save')->assertHasErrors('payment_detail');
-        $form->set('payment_method', 'sinpe')->set('payment_detail', ' 12345 ')->call('save')->assertHasNoErrors();
+        $form->set('payments.0.method', 'other')->call('save')->assertHasErrors('payments.0.detail');
+        $form->set('payments.0.method', 'sinpe')->set('payments.0.detail', ' 12345 ')->call('save')->assertHasNoErrors();
 
         $sale = Sale::sole();
-        $this->assertSame(['sinpe', '12345'], [$sale->payment_method, $sale->payment_detail]);
+        $payment = $sale->payments()->sole();
+        $this->assertSame(['sinpe', '12345', $sale->total, '0.00'], [$payment->method, $payment->detail, $payment->amount, $sale->due()]);
 
         // Aunque después se cambie de país, el nombre se conserva.
         config(['sisventas.country' => '']);
@@ -221,7 +222,7 @@ class FiscalDataTest extends TestCase
         $sale = Sale::sole();
 
         // Antes el impuesto se calculaba sobre la suma: 13 % de 1,05 = 0,14, y no 0,15.
-        Artisan::call('migrate:rollback', ['--step' => 2]);
+        Artisan::call('migrate:rollback', ['--step' => 3]);
         $this->assertSame(13.0, (float) DB::table('sales')->value('tax_rate'));
         DB::table('sales')->update(['tax' => '0.14', 'total' => '1.19']);
         Artisan::call('migrate');
@@ -229,6 +230,6 @@ class FiscalDataTest extends TestCase
         $sale = Sale::sole();
         $this->assertSame('1.19', $sale->total);
         $this->assertSame([['rate' => '13.00', 'tax' => '0.14']], $sale->document()->taxes());
-        $this->assertSame(['Factura', null], [$sale->document()->label(), $sale->document()->content['payment']]);
+        $this->assertSame(['Factura', []], [$sale->document()->label(), $sale->document()->paymentLines()]);
     }
 }

@@ -129,7 +129,7 @@ class DeleteDemoData
             return;
         }
 
-        foreach (['documents', 'sales', 'sale_items', 'purchases', 'purchase_items', ...array_keys(self::REFERENCES)] as $table) {
+        foreach (['documents', 'payments', 'sales', 'sale_items', 'purchases', 'purchase_items', ...array_keys(self::REFERENCES)] as $table) {
             DB::statement("ALTER TABLE {$table} AUTO_INCREMENT = 1");
         }
     }

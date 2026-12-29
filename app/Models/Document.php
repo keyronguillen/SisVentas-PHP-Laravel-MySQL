@@ -15,7 +15,7 @@ use LogicException;
  *
  * @phpstan-type Party array{name: string, document: string|null, document_type: string|null, document_number: string|null, economic_activity: string|null, postal_code?: string|null, address: string|null, phone: string|null, email: string|null}
  * @phpstan-type Line array{item_id: int, code: string, name: string, unit: string, fiscal_code: string|null, quantity: int, unit_price: numeric-string, discount: numeric-string, tax_rate: numeric-string, tax_code: string|null, base: numeric-string, tax: numeric-string}
- * @phpstan-type Content array{title: string, business_name: string, timezone: string, country: string, issuer: Party, customer: Party|null, seller: string, payment: array{method: string, label: string, detail: string|null}|null, lines: list<Line>, note: array{operation: string, label: string, reason: string, references: list<array{type: string, label: string, issued_at: string}>}|null}
+ * @phpstan-type Content array{title: string, business_name: string, timezone: string, country: string, issuer: Party, customer: Party|null, seller: string, payment?: array{method: string, label: string, detail: string|null}|null, payments?: list<array{method: string, label: string, detail: string|null, amount: numeric-string}>, due_on?: string|null, lines: list<Line>, note: array{operation: string, label: string, reason: string, references: list<array{type: string, label: string, issued_at: string}>}|null}
  *
  * @property int $id
  * @property int $sale_id
@@ -119,6 +119,37 @@ class Document extends Model
     public function customerName(): string
     {
         return $this->content['customer']['name'] ?? 'Cliente general';
+    }
+
+    /**
+     * Fecha límite de una venta a crédito.
+     */
+    public function dueDate(): ?string
+    {
+        $due = $this->content['due_on'] ?? null;
+
+        return $due === null ? null : CarbonImmutable::parse($due)->format('d/m/Y');
+    }
+
+    /**
+     * Lo pagado al emitirlo. El importe solo se indica cuando no es el total.
+     *
+     * @return list<string>
+     */
+    public function paymentLines(): array
+    {
+        // Los primeros documentos guardaban un único pago, sin importe.
+        $payments = $this->content['payments'] ?? array_filter([$this->content['payment'] ?? null]);
+        $lines = [];
+
+        foreach ($payments as $payment) {
+            $isPartial = isset($payment['amount']) && bccomp($payment['amount'], $this->total, 2) !== 0;
+            $lines[] = $payment['label']
+                .($payment['detail'] === null ? '' : " ({$payment['detail']})")
+                .($isPartial ? ': '.$this->money($payment['amount']) : '');
+        }
+
+        return $lines;
     }
 
     private function fingerprint(): string

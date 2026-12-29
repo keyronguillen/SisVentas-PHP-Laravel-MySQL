@@ -69,6 +69,9 @@ new #[Title('Ventas')] class extends Component {
                         @if ($sale->isAdjusted() && ! $sale->isCancelled())
                             <div class="text-xs text-zinc-500 dark:text-zinc-400">Con notas: {{ Money::format($sale->balance()) }}</div>
                         @endif
+                        @if ((float) $sale->due() !== 0.0)
+                            <div class="text-xs {{ $sale->isOverdue() ? 'font-medium text-red-700 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400' }}">{{ (float) $sale->due() > 0 ? 'Debe' : 'Por devolver' }}: {{ Money::format(ltrim($sale->due(), '-')) }}</div>
+                        @endif
                     </flux:table.cell>
                     <flux:table.cell><x-operation-badge :cancelled="$sale->isCancelled()" :adjusted="$sale->isAdjusted()" /></flux:table.cell>
                     <flux:table.cell align="end">

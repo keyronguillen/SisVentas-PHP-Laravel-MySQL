@@ -17,6 +17,7 @@ class Navigation
     {
         $modules = [
             ['Ventas', 'sales.index', 'banknotes', Permission::ManageSales],
+            ['Por cobrar', 'receivables.index', 'wallet', Permission::ManageSales],
             ['Compras', 'purchases.index', 'shopping-cart', Permission::ManagePurchases],
             ['Categorías', 'categories.index', 'tag', Permission::ManageCatalog],
             ['Artículos', 'products.index', 'cube', Permission::ManageCatalog],

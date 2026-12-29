@@ -1,8 +1,5 @@
 <?php
 
-use App\Models\Sale;
-use App\Support\BusinessSettings;
-use App\Support\DocumentDraft;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -43,13 +40,6 @@ return new class extends Migration
             $table->decimal('base_adjustment', 18, 2)->default(0);
             $table->decimal('tax_adjustment', 18, 2)->default(0);
         });
-
-        // Las ventas que ya tenían número reciben su documento con los datos de hoy.
-        if (DB::table('sales')->whereNotNull('number')->exists()) {
-            BusinessSettings::apply();
-            Sale::query()->whereNotNull('number')->with('items.product', 'customer', 'user')
-                ->eachById(fn (Sale $sale) => DocumentDraft::forSale($sale)->save(), 200);
-        }
     }
 
     public function down(): void

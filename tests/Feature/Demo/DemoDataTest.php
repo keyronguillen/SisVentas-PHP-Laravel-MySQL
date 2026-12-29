@@ -29,7 +29,7 @@ class DemoDataTest extends TestCase
 
     private function sell(?Customer $customer, Product ...$products): Sale
     {
-        return app(RegisterSale::class)->handle($this->admin, ['customer_id' => $customer?->id, 'receipt_type' => 'ticket', 'payment_method' => 'cash', 'payment_detail' => null], array_values(array_map(
+        return app(RegisterSale::class)->handle($this->admin, ['customer_id' => $customer?->id, 'receipt_type' => 'ticket', 'payments' => [['method' => 'cash', 'detail' => null, 'amount' => null]]], array_values(array_map(
             fn (Product $product): array => ['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price, 'discount' => '0', 'tax_rate' => $product->effectiveTaxRate()],
             $products,
         )));
@@ -61,6 +61,14 @@ class DemoDataTest extends TestCase
             $sold = DB::table('sale_items')->join('sales', 'sales.id', '=', 'sale_id')->whereNull('cancelled_at')->where('product_id', $product->id)->sum('quantity');
             $this->assertSame((int) $bought - (int) $sold, $product->stock, $product->name);
         }
+
+        // Lo cobrado cuadra con los pagos, y hay ventas a crédito pendientes.
+        foreach (Sale::with('payments')->get() as $sale) {
+            $this->assertSame(0, bccomp($sale->paid, $sale->payments->reduce(fn (string $sum, $payment): string => bcadd($sum, $payment->amount, 2), '0'), 2));
+        }
+
+        $this->assertGreaterThan(0, Sale::whereRaw(Sale::DUE.' > 0')->count());
+        $this->assertSame(0, Sale::whereRaw(Sale::DUE.' < 0')->count());
 
         // Cada documento lleva la fecha simulada de su venta, y cada anulación su nota.
         $this->assertSame(0, DB::table('documents')->join('sales', 'sales.id', '=', 'sale_id')->where('type', 'ticket')->whereColumn('issued_at', '!=', 'sales.created_at')->count());

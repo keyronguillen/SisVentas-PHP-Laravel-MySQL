@@ -55,7 +55,7 @@ class DocumentsTest extends TestCase
         /** @var numeric-string $price */
         $price = $product->price;
 
-        return app(RegisterSale::class)->handle($this->admin, ['customer_id' => $customer?->id, 'receipt_type' => 'invoice', 'payment_method' => 'sinpe', 'payment_detail' => null], [
+        return app(RegisterSale::class)->handle($this->admin, ['customer_id' => $customer?->id, 'receipt_type' => 'invoice', 'payments' => [['method' => 'sinpe', 'detail' => null, 'amount' => null]]], [
             ['product_id' => $product->id, 'quantity' => $quantity, 'unit_price' => $price, 'discount' => $discount, 'tax_rate' => $product->effectiveTaxRate()],
         ])->refresh();
     }
@@ -257,7 +257,8 @@ class DocumentsTest extends TestCase
         $product = $this->product();
         $sale = $this->sale($product, 2);
         DB::table('documents')->delete();
-        DB::table('sales')->update(['number' => null, 'payment_method' => null]);
+        DB::table('payments')->delete();
+        DB::table('sales')->update(['number' => null]);
         $sale->refresh();
 
         $this->get(route('sales.show', $sale))->assertOk()->assertSee('Sin registrar')->assertDontSee('Corregir');
@@ -293,7 +294,7 @@ class DocumentsTest extends TestCase
         $old = $this->sale($this->product());
         DB::table('sales')->where('id', $old->id)->update(['number' => null]);
 
-        Artisan::call('migrate:rollback', ['--path' => 'database/migrations/2026_12_29_210000_create_documents_table.php']);
+        Artisan::call('migrate:rollback', ['--step' => 2]);
         Artisan::call('migrate');
 
         $document = Document::sole();

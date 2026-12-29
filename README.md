@@ -39,8 +39,8 @@ quitan también las operaciones que hayas hecho solo con artículos de ejemplo; 
 
 | Rol | Permisos |
 |---|---|
-| Administrador | Todo, incluidos los usuarios, los ajustes, y corregir o anular ventas |
-| Vendedor | Clientes y ventas |
+| Administrador | Todo, incluidos los usuarios, los ajustes, corregir o anular ventas, reembolsar y anular pagos |
+| Vendedor | Clientes, ventas y cobros |
 | Almacén | Categorías, artículos, proveedores y compras |
 
 Se definen en `app/Enums/Role.php`. Los usuarios se desactivan, no se borran, para conservar
@@ -67,6 +67,15 @@ el código CABYS de cada artículo, y valida sus formatos. Otro país se añade 
 Cada artículo puede tener su propio impuesto; si no, usa el general. Los comprobantes se numeran por
 tipo, sucursal y caja (`001-00001-0000000001`). Esa numeración es interna: **todavía no se emiten
 facturas electrónicas** ni se envía nada a Hacienda.
+
+### Pagos y crédito
+
+Una venta al contado admite hasta cuatro formas de pago, que deben sumar el total. A crédito hace falta
+un cliente y una fecha límite; el anticipo es opcional y el plazo que se propone es `credit_days`.
+
+Los abonos se registran en el detalle de la venta, y **Por cobrar** reúne lo pendiente, lo vencido y lo que
+hay que devolver. Cada pago tiene su recibo para imprimir. Si una nota o una anulación deja dinero a favor
+del cliente, el administrador registra el reembolso ahí mismo. Un pago anotado por error se anula, no se borra.
 
 ### Documentos y notas
 

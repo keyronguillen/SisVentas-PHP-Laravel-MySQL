@@ -1,11 +1,16 @@
 <?php
 
+use App\Actions\Sales\CancelPayment;
 use App\Actions\Sales\CancelSale;
+use App\Actions\Sales\RegisterPayment;
 use App\Enums\Permission;
 use App\Models\Sale;
+use App\Support\Fiscal;
 use App\Support\Money;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -13,6 +18,10 @@ use Livewire\Component;
 new #[Title('Detalle de venta')] class extends Component {
     #[Locked]
     public Sale $sale;
+
+    public string $method = '';
+    public string $detail = '';
+    public string $amount = '';
 
     public function boot(): void
     {
@@ -22,6 +31,63 @@ new #[Title('Detalle de venta')] class extends Component {
     public function mount(Sale $sale): void
     {
         $this->sale = $sale;
+        $this->suggestPayment();
+    }
+
+    /**
+     * Propone cobrar, o devolver, todo lo que falta.
+     */
+    private function suggestPayment(): void
+    {
+        $this->method = $this->sale->payments->last()->method ?? '';
+
+        // «Otro» exige explicarlo cada vez: no se propone.
+        if ($this->method === 'other' || ! array_key_exists($this->method, Fiscal::paymentMethods())) {
+            $this->method = (string) array_key_first(Fiscal::paymentMethods());
+        }
+
+        $this->detail = '';
+        $this->amount = ltrim($this->sale->due(), '-');
+    }
+
+    public function pay(RegisterPayment $register, bool $refund): void
+    {
+        if ($refund) {
+            $this->authorize(Permission::CancelSales->value);
+        }
+
+        $this->detail = trim($this->detail);
+        $this->validate([
+            'method' => ['required', Rule::in(array_keys(Fiscal::paymentMethods()))],
+            'detail' => ['required_if:method,other', 'string', 'max:100'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'between:0.01,9999999999999.99'],
+        ], ['detail.required_if' => 'Escribe cómo se pagó.']);
+
+        /** @var numeric-string $amount */
+        $amount = $this->amount;
+
+        try {
+            $register->handle(Auth::user(), $this->sale, $this->method, $this->detail === '' ? null : $this->detail, $amount, $refund);
+        } catch (ValidationException $exception) {
+            // Otra caja pudo cobrar mientras tanto.
+            $this->sale->refresh();
+
+            throw $exception;
+        }
+
+        $this->suggestPayment();
+        Flux::toast(variant: 'success', text: $refund ? 'Reembolso registrado.' : 'Pago registrado.');
+    }
+
+    public function cancelPayment(CancelPayment $cancel, int $id): void
+    {
+        $this->authorize(Permission::CancelSales->value);
+
+        $cancel->handle(Auth::user(), $this->sale->payments()->findOrFail($id));
+
+        $this->sale->refresh();
+        $this->suggestPayment();
+        Flux::toast(variant: 'success', text: 'Pago anulado.');
     }
 
     public function cancel(CancelSale $cancel): void
@@ -30,7 +96,9 @@ new #[Title('Detalle de venta')] class extends Component {
 
         $cancel->handle(Auth::user(), $this->sale);
 
-        Flux::toast(variant: 'success', text: $this->sale->notes()->isEmpty() ? 'Venta anulada. Sus unidades volvieron al stock.' : 'Venta anulada con una nota de crédito. Sus unidades volvieron al stock.');
+        $this->suggestPayment();
+        Flux::toast(variant: 'success', text: ($this->sale->notes()->isEmpty() ? 'Venta anulada.' : 'Venta anulada con una nota de crédito.')
+            .' Sus unidades volvieron al stock.'.((float) $this->sale->due() < 0 ? ' Falta registrar el reembolso.' : ''));
     }
 }; ?>
 
@@ -75,10 +143,16 @@ new #[Title('Detalle de venta')] class extends Component {
         </div>
         <div>
             <dt class="text-zinc-500 dark:text-zinc-400">Forma de pago</dt>
-            <dd class="font-medium">{{ $content['payment']['label'] ?? 'Sin registrar' }}</dd>
-            @if (($content['payment']['detail'] ?? null) !== null)
-                <dd class="break-words">{{ $content['payment']['detail'] }}</dd>
+            @if ($document->dueDate() !== null)
+                <dd class="font-medium">Crédito, vence el {{ $document->dueDate() }}</dd>
             @endif
+            @forelse ($document->paymentLines() as $payment)
+                <dd class="break-words font-medium">{{ $payment }}</dd>
+            @empty
+                @if ($document->dueDate() === null)
+                    <dd class="font-medium">Sin registrar</dd>
+                @endif
+            @endforelse
         </div>
         <div>
             <dt class="text-zinc-500 dark:text-zinc-400">Estado</dt>
@@ -117,6 +191,8 @@ new #[Title('Detalle de venta')] class extends Component {
     </flux:table>
 
     <x-totals :subtotal="$document->subtotal" :taxes="$document->taxes()" :total="$document->total" :currency="$document->currency" />
+
+    <x-sale-payments :$sale :$document />
 
     @if ($sale->notes()->isNotEmpty())
         <div class="space-y-3">
