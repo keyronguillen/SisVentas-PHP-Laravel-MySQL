@@ -3,6 +3,7 @@
 namespace App\Actions\Sales;
 
 use App\Models\CashSession;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
@@ -23,9 +24,9 @@ class RegisterSale
      * Lo mismo pasa con "tax_rate", el impuesto de esa línea.
      *
      * Los pagos deben sumar el total, salvo a crédito, con "due_on". Uno de ellos puede ir sin
-     * importe: cubre lo que falte.
+     * importe: cubre lo que falte. "received" es el efectivo entregado, si hubo que dar vuelto.
      *
-     * @param  array{customer_id: int|null, receipt_type: string, due_on?: string|null, payments: list<array{method: string, detail: string|null, amount: numeric-string|null}>}  $data
+     * @param  array{customer_id: int|null, receipt_type: string, due_on?: string|null, payments: list<array{method: string, detail: string|null, amount: numeric-string|null, received?: numeric-string|null}>}  $data
      * @param  non-empty-list<array{product_id: int, quantity: int, unit_price: numeric-string, discount: numeric-string, tax_rate: numeric-string}>  $items
      */
     public function handle(User $user, array $data, array $items, ?CarbonImmutable $at = null): Sale
@@ -90,7 +91,7 @@ class RegisterSale
     /**
      * Reparte el total entre los pagos y anota en la venta lo cobrado.
      *
-     * @param  list<array{method: string, detail: string|null, amount: numeric-string|null}>  $payments
+     * @param  list<array{method: string, detail: string|null, amount: numeric-string|null, received?: numeric-string|null}>  $payments
      * @return list<array<string, mixed>>
      */
     private function payments(Sale $sale, array $payments, CarbonImmutable $at): array
@@ -122,7 +123,7 @@ class RegisterSale
 
         $rows = [];
 
-        foreach ($payments as $payment) {
+        foreach ($payments as $index => $payment) {
             $amount = $payment['amount'] ?? $missing;
 
             // Sin nada que cobrar no hay pago que anotar, por ejemplo con un descuento del 100 %.
@@ -130,8 +131,9 @@ class RegisterSale
                 continue;
             }
 
+            $received = Payment::checkReceived($payment['method'], $amount, $payment['received'] ?? null, "payments.{$index}.received");
             $sale->paid = bcadd($sale->paid, $amount, 2);
-            $rows[] = [...$payment, 'amount' => $amount, 'balance' => $sale->due(), 'user_id' => $sale->user_id, 'paid_at' => $at];
+            $rows[] = [...$payment, 'amount' => $amount, 'received' => $received, 'balance' => $sale->due(), 'user_id' => $sale->user_id, 'paid_at' => $at];
         }
 
         return $rows;

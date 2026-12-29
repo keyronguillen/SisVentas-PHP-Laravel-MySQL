@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Sales;
 
+use App\Actions\Cash\OpenCash;
 use App\Actions\Sales\CancelPayment;
 use App\Actions\Sales\CancelSale;
 use App\Actions\Sales\RegisterNote;
@@ -69,7 +70,7 @@ class PaymentsTest extends TestCase
     }
 
     /**
-     * @param  list<array{method: string, detail: string|null, amount: numeric-string|null}>  $payments
+     * @param  list<array{method: string, detail: string|null, amount: numeric-string|null, received?: numeric-string|null}>  $payments
      */
     private function sell(array $payments, ?string $due = null): Sale
     {
@@ -290,5 +291,65 @@ class PaymentsTest extends TestCase
         }
 
         $this->assertSame(0, Sale::whereRaw(Sale::DUE.' <> 0')->count());
+    }
+
+    public function test_a_sale_records_the_cash_received_and_its_change(): void
+    {
+        $cash = app(OpenCash::class)->handle($this->seller, '0');
+        $form = $this->form()->call('addPayment')
+            ->set('payments.0.method', 'card')->set('payments.0.amount', '30')
+            ->set('payments.1.received', '50')->assertSee('Faltan: ')
+            ->call('save')->assertHasErrors('payments.1.received')->assertSee('No alcanza: faltan 20.00.');
+        $this->assertSame(0, Sale::count());
+
+        $form->set('payments.1.received', '100.50')->assertSee('Vuelto: ')->call('save')->assertHasNoErrors();
+
+        $sale = Sale::sole();
+        [$card, $paid] = $sale->payments->all();
+        $this->assertSame([null, null], [$card->received, $card->change()]);
+        $this->assertSame(['70.00', '100.50', '30.50'], [$paid->amount, $paid->received, $paid->change()]);
+        // En la caja se queda lo cobrado, no el billete.
+        $this->assertSame('70.00', $cash->refresh()->expected()['cash']);
+        $this->assertSame([['received' => '100.50', 'change' => '30.50']], $sale->document()->changeLines());
+        $this->assertTrue($sale->document()->isIntact());
+        $this->get(route('sales.receipt', $sale))->assertOk()->assertSee('Recibido en efectivo');
+        $this->get(route('payments.receipt', $paid))->assertOk()->assertSee('Vuelto');
+        $this->get(route('payments.receipt', $card))->assertOk()->assertDontSee('Vuelto');
+        $this->get(route('sales.show', $sale))->assertOk()->assertSee(', vuelto ');
+    }
+
+    public function test_changing_the_method_forgets_the_cash_received(): void
+    {
+        $this->form()->set('payments.0.received', '5')->set('payments.0.method', 'card')->assertSet('payments.0.received', '')
+            ->call('save')->assertHasNoErrors();
+
+        $this->assertNull(Payment::sole()->received);
+        // Aunque llegue por otra vía, solo se guarda en efectivo.
+        $sale = $this->sell([['method' => 'card', 'detail' => null, 'amount' => null, 'received' => '500']]);
+        $this->assertNull($sale->payments()->sole()->received);
+        $this->assertSame([], $sale->document()->changeLines());
+    }
+
+    public function test_an_instalment_gives_change(): void
+    {
+        $sale = $this->credit();
+        $page = Livewire::test('pages::sales.show', ['sale' => $sale])->set('method', 'cash')->set('amount', '40');
+
+        $page->set('received', '30')->call('pay', false)->assertHasErrors('received');
+        $page->set('received', 'mil')->call('pay', false)->assertHasErrors('received');
+        $page->set('received', '50')->assertSee('Vuelto: ')->call('pay', false)->assertHasNoErrors()->assertSet('received', '');
+
+        $payment = $sale->payments()->sole();
+        $this->assertSame(['40.00', '50.00', '10.00', '60.00'], [$payment->amount, $payment->received, $payment->change(), $sale->refresh()->due()]);
+    }
+
+    public function test_a_refund_has_no_change(): void
+    {
+        $sale = $this->sell([['method' => 'cash', 'detail' => null, 'amount' => null]]);
+        app(CancelSale::class)->handle($this->admin, $sale);
+
+        $refund = app(RegisterPayment::class)->handle($this->admin, $sale->refresh(), 'cash', null, '100', refund: true, received: '1');
+
+        $this->assertNull($refund->received);
     }
 }

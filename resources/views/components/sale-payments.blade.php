@@ -1,7 +1,8 @@
 {{-- Pagos de una venta y formulario para cobrar o devolver lo que falte. Usa pay() y cancelPayment() de la página. --}}
-@props(['sale', 'document'])
+@props(['sale', 'document', 'method', 'amount', 'received'])
 
 @use('App\Enums\Permission')
+@use('App\Models\CashSession')
 @use('App\Support\Fiscal')
 
 @php($due = (float) $sale->due())
@@ -44,6 +45,9 @@
                                 @if ($payment->detail !== null)
                                     <div class="break-words text-xs">{{ $payment->detail }}</div>
                                 @endif
+                                @if ($payment->received !== null)
+                                    <div class="text-xs">Recibido {{ $document->money($payment->received) }}, vuelto {{ $document->money((string) $payment->change()) }}</div>
+                                @endif
                                 @if ($payment->isCancelled())
                                     <flux:badge size="sm" color="red">Anulado</flux:badge>
                                 @elseif ($payment->isRefund())
@@ -68,14 +72,20 @@
         @if ($due > 0 || ($due < 0 && $isAdmin))
             <x-cash-closed-notice />
             <form wire:submit="pay({{ $due < 0 ? 'true' : 'false' }})" class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <flux:select wire:model="method" label="Forma de pago" required>
+                <flux:select wire:model.live="method" label="Forma de pago" required>
                     @foreach (Fiscal::paymentMethods() as $key => $label)
                         <flux:select.option :value="$key">{{ $label }}</flux:select.option>
                     @endforeach
                 </flux:select>
                 <flux:input wire:model="detail" label="Referencia" placeholder="Opcional, salvo con «Otro»" maxlength="100" autocomplete="off" />
-                <flux:input wire:model="amount" type="number" min="0.01" :max="ltrim($sale->due(), '-')" step="0.01" label="Importe" required />
+                <flux:input wire:model.live.debounce.300ms="amount" type="number" min="0.01" :max="ltrim($sale->due(), '-')" step="0.01" label="Importe" required />
+                @if ($due > 0 && $method === CashSession::CASH)
+                    <flux:input wire:model.live.debounce.300ms="received" type="number" min="0.01" step="0.01" label="Efectivo recibido" placeholder="Opcional" />
+                @endif
                 <flux:button type="submit" variant="primary">{{ $due < 0 ? 'Registrar reembolso' : 'Registrar pago' }}</flux:button>
+                @if ($due > 0 && $method === CashSession::CASH)
+                    <x-change-hint class="col-span-full" :$amount :$received :currency="$document->currency" />
+                @endif
             </form>
         @elseif ($due < 0)
             <flux:text>Un administrador debe registrar el reembolso.</flux:text>

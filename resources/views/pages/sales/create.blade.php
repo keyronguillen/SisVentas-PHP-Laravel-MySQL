@@ -3,7 +3,9 @@
 use App\Actions\Sales\RegisterSale;
 use App\Concerns\SelectsProducts;
 use App\Enums\Permission;
+use App\Models\CashSession;
 use App\Models\Customer;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Support\Fiscal;
 use App\Support\Money;
@@ -29,7 +31,7 @@ new #[Title('Nueva venta')] class extends Component {
     public string $condition = 'cash';
     public string $due_on = '';
 
-    /** @var list<array{method: string, detail: string, amount: string}> */
+    /** @var list<array{method: string, detail: string, amount: string, received: string}> */
     public array $payments = [];
 
     /** @var list<array{product_id: int, quantity: string, unit_price: string, discount: string, tax_rate: string}> */
@@ -60,10 +62,31 @@ new #[Title('Nueva venta')] class extends Component {
         }
     }
 
+    /**
+     * El efectivo recibido solo se pide en efectivo: al cambiar de forma de pago no debe quedar oculto.
+     */
+    public function updatedPayments(mixed $value, ?string $key = null): void
+    {
+        if ($key !== null && str_ends_with($key, '.method') && $value !== CashSession::CASH) {
+            $this->payments[(int) $key]['received'] = '';
+            $this->resetValidation('payments.'.(int) $key.'.received');
+        }
+    }
+
+    /**
+     * Lo que cubre ese pago: su importe o, si va vacío, lo que falta.
+     */
+    public function covered(int $index): string
+    {
+        $amount = $this->payments[$index]['amount'] ?? '';
+
+        return $amount === '' && $this->condition !== 'credit' ? $this->missing : $amount;
+    }
+
     public function addPayment(): void
     {
         if (count($this->payments) < self::MAX_PAYMENTS) {
-            $this->payments[] = ['method' => (string) array_key_first(Fiscal::paymentMethods()), 'detail' => '', 'amount' => ''];
+            $this->payments[] = ['method' => (string) array_key_first(Fiscal::paymentMethods()), 'detail' => '', 'amount' => '', 'received' => ''];
         }
     }
 
@@ -150,6 +173,7 @@ new #[Title('Nueva venta')] class extends Component {
             'payments.*.method' => ['required', Rule::in(array_keys(Fiscal::paymentMethods()))],
             'payments.*.detail' => ['required_if:payments.*.method,other', 'string', 'max:100'],
             'payments.*.amount' => ['nullable', 'numeric', 'decimal:0,2', 'between:0.01,9999999999999.99'],
+            'payments.*.received' => ['nullable', 'numeric', 'decimal:0,2', 'between:0.01,9999999999999.99'],
             'items' => ['required', 'array', 'list', 'max:100'],
             'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists(Product::class, 'id')],
             'items.*.quantity' => ['required', 'integer', 'between:1,100000'],
@@ -174,6 +198,7 @@ new #[Title('Nueva venta')] class extends Component {
                         'method' => (string) $payment['method'],
                         'detail' => $payment['detail'] === '' ? null : $payment['detail'],
                         'amount' => ($payment['amount'] ?? '') === '' ? null : (string) $payment['amount'],
+                        'received' => ($payment['received'] ?? '') === '' ? null : (string) $payment['received'],
                     ], $validated['payments']),
                 ],
                 array_map(fn (array $item): array => [
@@ -190,7 +215,9 @@ new #[Title('Nueva venta')] class extends Component {
             throw $exception;
         }
 
-        Flux::toast(variant: 'success', text: 'Venta registrada.');
+        // Es lo último que se mira antes de abrir el cajón.
+        $change = $sale->payments()->get()->reduce(fn (string $sum, Payment $payment): string => bcadd($sum, $payment->change() ?? '0', 2), '0.00');
+        Flux::toast(variant: 'success', text: bccomp($change, '0', 2) > 0 ? 'Venta registrada. Vuelto: '.Money::format($change) : 'Venta registrada.', duration: bccomp($change, '0', 2) > 0 ? 15000 : 5000);
         $this->redirectRoute('sales.show', $sale, navigate: true);
     }
 
@@ -307,7 +334,7 @@ new #[Title('Nueva venta')] class extends Component {
                 @foreach ($payments as $index => $payment)
                     <div wire:key="payment-{{ $index }}-{{ count($payments) }}" class="grid grid-cols-[1fr_auto] items-start gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
                         <div class="max-sm:col-span-2">
-                            <flux:select wire:model="payments.{{ $index }}.method" aria-label="Forma de pago" required>
+                            <flux:select wire:model.live="payments.{{ $index }}.method" aria-label="Forma de pago" required>
                                 @foreach (Fiscal::paymentMethods() as $key => $label)
                                     <flux:select.option :value="$key">{{ $label }}</flux:select.option>
                                 @endforeach
@@ -323,6 +350,13 @@ new #[Title('Nueva venta')] class extends Component {
                             <flux:error :name="'payments.'.$index.'.amount'" />
                         </div>
                         <flux:button variant="ghost" icon="x-mark" wire:click="removePayment({{ $index }})" aria-label="Quitar pago" />
+                        @if ($payment['method'] === CashSession::CASH)
+                            <div class="col-span-full flex flex-wrap items-center gap-x-4 gap-y-1">
+                                <flux:input wire:model.live.debounce.300ms="payments.{{ $index }}.received" type="number" min="0.01" step="0.01" class="max-w-52" placeholder="Recibido (opcional)" aria-label="Efectivo recibido" />
+                                <x-change-hint :amount="$this->covered($index)" :received="(string) ($payment['received'] ?? '')" />
+                                <flux:error :name="'payments.'.$index.'.received'" />
+                            </div>
+                        @endif
                     </div>
                 @endforeach
                 <flux:error name="payments" :nested="false" />

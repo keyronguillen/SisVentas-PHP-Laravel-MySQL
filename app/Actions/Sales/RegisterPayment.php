@@ -17,10 +17,11 @@ class RegisterPayment
      * falta en ese sentido.
      *
      * @param  numeric-string  $amount  Siempre en positivo.
+     * @param  numeric-string|null  $received  Efectivo que entregó el cliente, si hubo que dar vuelto.
      */
-    public function handle(User $user, Sale $sale, string $method, ?string $detail, string $amount, bool $refund = false, ?CarbonImmutable $at = null): Payment
+    public function handle(User $user, Sale $sale, string $method, ?string $detail, string $amount, bool $refund = false, ?CarbonImmutable $at = null, ?string $received = null): Payment
     {
-        $payment = DB::transaction(function () use ($user, $sale, $method, $detail, $amount, $refund, $at): Payment {
+        $payment = DB::transaction(function () use ($user, $sale, $method, $detail, $amount, $refund, $at, $received): Payment {
             // Bloquear la venta impide que dos cajas cobren el mismo saldo.
             $locked = Sale::query()->lockForUpdate()->findOrFail($sale->id);
             $pending = $refund ? bcmul($locked->due(), '-1', 2) : $locked->due();
@@ -33,6 +34,7 @@ class RegisterPayment
                 throw ValidationException::withMessages(['amount' => "Escribe un importe entre 0.01 y {$pending}."]);
             }
 
+            $received = $refund ? null : Payment::checkReceived($method, $amount, $received, 'received');
             $signed = $refund ? bcmul($amount, '-1', 2) : bcadd($amount, '0', 2);
             $locked->paid = bcadd($locked->paid, $signed, 2);
             $locked->save();
@@ -44,6 +46,7 @@ class RegisterPayment
                 'detail' => $detail,
                 'amount' => $signed,
                 'balance' => $locked->due(),
+                'received' => $received,
                 'paid_at' => ($at ?? CarbonImmutable::now())->utc(),
             ]);
         }, attempts: 3);

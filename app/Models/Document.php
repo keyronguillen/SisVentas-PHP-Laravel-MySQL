@@ -15,7 +15,7 @@ use LogicException;
  *
  * @phpstan-type Party array{name: string, document: string|null, document_type: string|null, document_number: string|null, economic_activity: string|null, postal_code?: string|null, address: string|null, phone: string|null, email: string|null}
  * @phpstan-type Line array{item_id: int, code: string, name: string, unit: string, fiscal_code: string|null, quantity: int, unit_price: numeric-string, discount: numeric-string, tax_rate: numeric-string, tax_code: string|null, base: numeric-string, tax: numeric-string}
- * @phpstan-type Content array{title: string, business_name: string, timezone: string, country: string, issuer: Party, customer: Party|null, seller: string, payment?: array{method: string, label: string, detail: string|null}|null, payments?: list<array{method: string, label: string, detail: string|null, amount: numeric-string}>, due_on?: string|null, lines: list<Line>, note: array{operation: string, label: string, reason: string, references: list<array{type: string, label: string, issued_at: string}>}|null}
+ * @phpstan-type Content array{title: string, business_name: string, timezone: string, country: string, issuer: Party, customer: Party|null, seller: string, payment?: array{method: string, label: string, detail: string|null}|null, payments?: list<array{method: string, label: string, detail: string|null, amount: numeric-string, received?: numeric-string}>, due_on?: string|null, lines: list<Line>, note: array{operation: string, label: string, reason: string, references: list<array{type: string, label: string, issued_at: string}>}|null}
  *
  * @property int $id
  * @property int $sale_id
@@ -147,6 +147,24 @@ class Document extends Model
             $lines[] = $payment['label']
                 .($payment['detail'] === null ? '' : " ({$payment['detail']})")
                 .($isPartial ? ': '.$this->money($payment['amount']) : '');
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Efectivo entregado y vuelto de cada pago en que se anotó.
+     *
+     * @return list<array{received: numeric-string, change: numeric-string}>
+     */
+    public function changeLines(): array
+    {
+        $lines = [];
+
+        foreach ($this->content['payments'] ?? [] as $payment) {
+            if (isset($payment['received'])) {
+                $lines[] = ['received' => $payment['received'], 'change' => bcsub($payment['received'], $payment['amount'], 2)];
+            }
         }
 
         return $lines;

@@ -202,6 +202,8 @@ return [
         'payments.*.method' => 'forma de pago',
         'payments.*.detail' => 'referencia del pago',
         'payments.*.amount' => 'importe',
+        'payments.*.received' => 'efectivo recibido',
+        'received' => 'efectivo recibido',
         'due_on' => 'fecha límite',
         'reason' => 'motivo',
         'note' => 'explicación',

@@ -55,6 +55,7 @@ class DocumentDraft
                     'label' => $payment->methodLabel(),
                     'detail' => $payment->detail,
                     'amount' => $payment->amount,
+                    ...($payment->received === null ? [] : ['received' => $payment->received]),
                 ])->all(),
                 'due_on' => $sale->due_on?->toDateString(),
                 'lines' => $lines,

@@ -34,6 +34,12 @@
             <dl class="grid grid-cols-2 gap-1 border-y border-dashed border-black py-2 tabular-nums">
                 <dt>{{ $payment->methodLabel() }}</dt>
                 <dd class="text-end text-base font-semibold">{{ $document->money(ltrim($payment->amount, '-')) }}</dd>
+                @if ($payment->received !== null)
+                    <dt>Recibido</dt>
+                    <dd class="text-end">{{ $document->money($payment->received) }}</dd>
+                    <dt>Vuelto</dt>
+                    <dd class="text-end">{{ $document->money((string) $payment->change()) }}</dd>
+                @endif
                 @if ($payment->detail !== null)
                     <dt>Referencia</dt>
                     <dd class="text-end break-words">{{ $payment->detail }}</dd>

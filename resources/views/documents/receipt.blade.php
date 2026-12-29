@@ -74,6 +74,15 @@
 
             <x-totals :subtotal="$document->subtotal" :taxes="$document->taxes()" :total="$document->total" :currency="$document->currency" />
 
+            @foreach ($document->changeLines() as $line)
+                <dl class="grid grid-cols-2 tabular-nums">
+                    <dt>Recibido en efectivo</dt>
+                    <dd class="text-end">{{ $document->money($line['received']) }}</dd>
+                    <dt class="font-semibold">Vuelto</dt>
+                    <dd class="text-end font-semibold">{{ $document->money($line['change']) }}</dd>
+                </dl>
+            @endforeach
+
             @if (! $document->isNote() && $sale->notes()->isNotEmpty())
                 <div>
                     <p class="font-semibold">Notas emitidas</p>

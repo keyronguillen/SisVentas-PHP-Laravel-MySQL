@@ -22,6 +22,7 @@ new #[Title('Detalle de venta')] class extends Component {
     public string $method = '';
     public string $detail = '';
     public string $amount = '';
+    public string $received = '';
 
     public function boot(): void
     {
@@ -47,7 +48,17 @@ new #[Title('Detalle de venta')] class extends Component {
         }
 
         $this->detail = '';
+        $this->received = '';
         $this->amount = ltrim($this->sale->due(), '-');
+    }
+
+    /**
+     * El efectivo recibido solo se pide en efectivo: al cambiar de forma de pago no debe quedar oculto.
+     */
+    public function updatedMethod(): void
+    {
+        $this->received = '';
+        $this->resetValidation('received');
     }
 
     public function pay(RegisterPayment $register, bool $refund): void
@@ -61,13 +72,16 @@ new #[Title('Detalle de venta')] class extends Component {
             'method' => ['required', Rule::in(array_keys(Fiscal::paymentMethods()))],
             'detail' => ['required_if:method,other', 'string', 'max:100'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'between:0.01,9999999999999.99'],
+            'received' => ['nullable', 'numeric', 'decimal:0,2', 'between:0.01,9999999999999.99'],
         ], ['detail.required_if' => 'Escribe cómo se pagó.']);
 
         /** @var numeric-string $amount */
         $amount = $this->amount;
+        /** @var numeric-string|null $received */
+        $received = $this->received === '' ? null : $this->received;
 
         try {
-            $register->handle(Auth::user(), $this->sale, $this->method, $this->detail === '' ? null : $this->detail, $amount, $refund);
+            $payment = $register->handle(Auth::user(), $this->sale, $this->method, $this->detail === '' ? null : $this->detail, $amount, $refund, received: $received);
         } catch (ValidationException $exception) {
             // Otra caja pudo cobrar mientras tanto.
             $this->sale->refresh();
@@ -76,7 +90,9 @@ new #[Title('Detalle de venta')] class extends Component {
         }
 
         $this->suggestPayment();
-        Flux::toast(variant: 'success', text: $refund ? 'Reembolso registrado.' : 'Pago registrado.');
+        $change = $payment->change() ?? '0';
+        $hasChange = bccomp($change, '0', 2) > 0;
+        Flux::toast(variant: 'success', text: $hasChange ? 'Pago registrado. Vuelto: '.$this->sale->document()->money($change) : ($refund ? 'Reembolso registrado.' : 'Pago registrado.'), duration: $hasChange ? 15000 : 5000);
     }
 
     public function cancelPayment(CancelPayment $cancel, int $id): void
@@ -192,7 +208,7 @@ new #[Title('Detalle de venta')] class extends Component {
 
     <x-totals :subtotal="$document->subtotal" :taxes="$document->taxes()" :total="$document->total" :currency="$document->currency" />
 
-    <x-sale-payments :$sale :$document />
+    <x-sale-payments :$method :$amount :$received :$sale :$document />
 
     @if ($sale->notes()->isNotEmpty())
         <div class="space-y-3">

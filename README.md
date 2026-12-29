@@ -77,6 +77,9 @@ Los abonos se registran en el detalle de la venta, y **Por cobrar** reúne lo pe
 hay que devolver. Cada pago tiene su recibo para imprimir. Si una nota o una anulación deja dinero a favor
 del cliente, el administrador registra el reembolso ahí mismo. Un pago anotado por error se anula, no se borra.
 
+En efectivo se puede escribir con cuánto pagó el cliente: el sistema calcula el vuelto y lo imprime en el recibo.
+En la caja solo cuenta lo cobrado, no lo recibido.
+
 ### Caja
 
 En **Caja** se abre el turno con un fondo inicial. Los cobros y reembolsos se le suman solos, y se anotan a
